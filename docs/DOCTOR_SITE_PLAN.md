@@ -288,14 +288,14 @@ src/
 
 প্রতিটা ধাপ শেষে একটা চালু জিনিস থাকবে, যেটা আপনি নিজে দেখে পরের ধাপে যেতে বলবেন।
 
-### Phase 0: পরিষ্কার শুরু
+### Phase 0: পরিষ্কার শুরু ✅
 - পুরোনো সাইট `old-care-io` branch-এ থাকবে। প্রতি ফিচারে আলাদা branch, শেষে `main`-এ merge; push করবেন আপনি
 - পুরোনো booking, service, payment ও auth কোড মুছে ফেলা
 - Next.js ও Mongoose update, ঠিক `.env.example` ও README
 - নতুন নামের database
 - **শেষ হলে:** খালি সাইট build হয়, type check ও lint পরিষ্কার
 
-### Phase 1: ডিজাইন ও কাঠামো
+### Phase 1: ডিজাইন ও কাঠামো ✅
 - `design/`-এর রং ও চেহারা অনুযায়ী font, button, form, table, dialog
 - Public layout ও dashboard layout
 - **শেষ হলে:** ফোন ও কম্পিউটারে চেহারা দেখা যায়
@@ -309,6 +309,7 @@ src/
 - বিশেষত্ব, আবেদন, অনুমোদন, প্রোফাইল
 - সাপ্তাহিক সময়সূচি ও ছুটি
 - ডাক্তারের তালিকা, ফিল্টার, প্রোফাইল পেজ
+- Home পেজ (GSAP motion সহ), About, Contact, For doctors
 - **শেষ হলে:** আবেদন করা ডাক্তার অনুমোদনের পর খালি সময়সহ সাইটে দেখায়
 
 ### Phase 4: বুকিং (সাইটের হৃদয়)

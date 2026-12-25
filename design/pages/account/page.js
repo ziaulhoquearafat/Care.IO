@@ -1,0 +1,22 @@
+const PICS={hands:["Everything about your care, in one place.","50% 50%"],talk:["Say what’s wrong. We’ll keep the notes.","38% 50%"],desk:["The desk can help too, until 9 pm.","72% 50%"],scope:["Only you and your doctor can open your notes.","62% 50%"]};
+const PIC={signin:"hands",welcome:"hands",register:"talk",check:"talk",verified:"talk",forgot:"desk",sent:"desk",used:"desk",reset:"scope",changed:"scope",locked:"scope"};
+let mail="you@example.com",tries=0;
+$$(".pw").forEach(f=>{const i=$("input",f),n=$("label",f).textContent.toLowerCase(),b=document.createElement("div");b.className="box";i.before(b);b.append(i);b.insertAdjacentHTML("beforeend",`<button type="button" aria-label="Show ${n}">Show</button>`);$("button",b).onclick=e=>{const hid=i.type==="password";i.type=hid?"text":"password";e.target.textContent=hid?"Hide":"Show";e.target.setAttribute("aria-label",(hid?"Hide ":"Show ")+n)}});
+const HINT="Use at least 10 characters. Three words in a row work well.";
+$$(".hint").forEach(h=>{const i=$(`[aria-describedby="${h.id}"]`);i.oninput=()=>{const left=10-i.value.length,ok=left<=0;h.className="hint"+(ok?" good":"");h.textContent=ok?"Long enough.":i.value?`${left} more to go.`:HINT}});
+// fault() replaces aria-describedby, so the hint is put back afterwards.
+const newPw=id=>{const i=$("#"+id),hint=i.getAttribute("aria-describedby")?.split(" ").find(x=>x.endsWith("-hint"))||id.slice(0,1)+"-hint",bad=fault(id,i.value.length>=10?"":"Use at least 10 characters.");i.setAttribute("aria-describedby",hint+(bad?" e-"+id:""));return bad};
+const needMail=id=>{const v=$("#"+id).value.trim(),bad=fault(id,mailOk(v)?"":"Enter an email like name@example.com.");if(!bad)mail=v;return bad};
+const wrong=()=>{tries++;if(tries>=5){tries=0;location.hash="locked";return}const left=5-tries;$("#msg-in").innerHTML=`<div class="notice notice-bad">${ic(ALERT)}<b>That email and password don’t match</b><span>Check both and try again.${left<3?` ${left===1?"One try":"Two tries"} left before we lock sign-in for 15 minutes.`:""}</span></div>`;$("#in-pw").value="";$("#in-pw").focus()};
+const RULES={signin:()=>[needMail("in-mail"),fault("in-pw",$("#in-pw").value?"":"Enter your password.")],
+ register:()=>[fault("r-name",$("#r-name").value.trim()?"":"Enter your name."),fault("r-phone",phoneOk($("#r-phone").value)?"":"Enter 11 digits, starting with 01."),needMail("r-mail"),newPw("r-pw"),fault("r-ok",$("#r-ok").checked?"":"Tick this to go on.")],
+ forgot:()=>[needMail("f-mail")],reset:()=>[newPw("n-pw"),fault("n-pw2",$("#n-pw2").value&&$("#n-pw2").value===$("#n-pw").value?"":"The two passwords aren’t the same.")]};
+const NEXT={signin:"welcome",register:"check",forgot:"sent",reset:"changed"};
+$$("form").forEach(f=>f.onsubmit=e=>{e.preventDefault();const b=$("button.btn-lg",f);if(b.getAttribute("aria-busy"))return;if(RULES[f.dataset.f]().includes(true)){$("[aria-invalid=true]",f).focus();return}$("#msg-in").innerHTML="";b.setAttribute("aria-busy","true");setTimeout(()=>{b.removeAttribute("aria-busy");$$("input[type=password],.box input",f).forEach(i=>{i.value="";i.oninput?.()});location.hash=NEXT[f.dataset.f]},700)});
+$("#wrong").onclick=()=>{if(now()!=="signin"){location.hash="signin";setTimeout(wrong,60)}else wrong()};
+// A minute between two emails.
+$$("[data-resend]").forEach(b=>b.onclick=()=>{let n=60;const out=$("[data-sent]",b.closest("[data-view]"));out.textContent="Sent again just now.";b.disabled=true;const t=()=>{b.textContent=n?`Send again in ${n}s`:"Send it again";if(!n--){b.disabled=false;clearInterval(id)}},id=setInterval(t,1000);t()});
+let pic="hands";
+function scene(v){$$("[data-mail]").forEach(x=>x.textContent=mail);if(v!=="signin")$("#msg-in").innerHTML="";const n=PIC[v],[cap,at]=PICS[n],box=$(".scene");$("#cap").textContent=cap;if(n===pic&&$("img",box).src.includes(n))return;pic=n;$$("img",box).slice(0,-1).forEach(x=>x.remove());const old=$("img",box),im=new Image;im.alt="";im.src=`img/${n}.webp`;im.style.setProperty("--at",at);$("#cap").before(im);if(window.gsap&&!calm.matches){gsap.fromTo(im,{clipPath:"inset(100% 0% 0% 0%)",scale:1.18},{clipPath:"inset(0% 0% 0% 0%)",scale:1,duration:1.2,ease:"expo.inOut",onComplete:()=>old.remove()});gsap.from("#cap",{y:30,autoAlpha:0,delay:.6,duration:.8,ease:"expo.out"})}else old.remove()}
+const enter={},motion={};Object.keys(PIC).forEach(v=>{enter[v]=()=>scene(v);motion[v]=()=>gsap.from($(`[data-view=${v}]`).children,{y:22,autoAlpha:0,stagger:.06,duration:.8,clearProps:"all"})});
+const now=stage("signin",{enter,motion});

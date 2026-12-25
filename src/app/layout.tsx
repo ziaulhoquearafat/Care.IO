@@ -1,20 +1,27 @@
-import type { Metadata } from "next";
-import { ThemeProvider } from "@/components/theme-provider";
+import type { Metadata, Viewport } from "next";
+import { Funnel_Display, Funnel_Sans } from "next/font/google";
 import "./globals.css";
 
+const display = Funnel_Display({ subsets: ["latin"], variable: "--font-funnel-display" });
+const sans = Funnel_Sans({ subsets: ["latin"], variable: "--font-funnel-sans" });
+
 export const metadata: Metadata = {
-  title: "Care.IO",
+  title: { default: "Care.IO", template: "%s | Care.IO" },
   description: "Book a visit with a doctor at Care.IO.",
 };
 
+export const viewport: Viewport = { viewportFit: "cover" };
+
+// Runs before the first paint, so someone who picked dark never sees a white flash. ThemeToggle saves the choice.
+const theme = `try{if(localStorage.getItem("careio-theme")==="dark")document.documentElement.dataset.theme="dark"}catch{}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
-      <body className="flex min-h-full flex-col">
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
-          {children}
-        </ThemeProvider>
-      </body>
+    <html lang="en" className={`${display.variable} ${sans.variable} antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: theme }} />
+      </head>
+      <body>{children}</body>
     </html>
   );
 }

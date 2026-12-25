@@ -1,1 +1,0 @@
-Public pages. See-through over the hero, `solid` after it. It hides while scrolling down and returns on the way up. Below 1000px the links move into a menu; the main button stays. Signed-in people see their own dashboard link in place of "Sign in".

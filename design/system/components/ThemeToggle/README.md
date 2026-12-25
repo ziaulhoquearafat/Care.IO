@@ -1,1 +1,0 @@
-Every page has it in the header, beside the main button. Pages open light until the person picks dark, and the choice is remembered. The word can go below 900px in dashboards and 680px on public pages; keep the `aria-label` then.

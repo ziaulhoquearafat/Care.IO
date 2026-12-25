@@ -1,1 +1,0 @@
-Cutouts on a transparent ground for DoctorCard. d1 Tanvir Ahmed, d2 Farhana Islam, d3 Mahbub Karim, d4 Nusrat Jahan, d5 Shirin Akter, d6 Rafiq Hasan. Unsplash models with sample names: replace before launch.

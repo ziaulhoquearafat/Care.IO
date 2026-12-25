@@ -11,7 +11,7 @@ The site is being rebuilt. The first version, a caregiving service, is kept on t
 | Folder | What's in it |
 |---|---|
 | `src/` | The site |
-| `design/` | Approved designs for every page. Nothing in it ships |
+| `design/` | Approved designs for every page. Kept on the owner's computer, not in git |
 | `docs/DOCTOR_SITE_PLAN.md` | What the site does, its rules, and the phases (in Bangla) |
 | `docs/DESIGN_PLAN.md` | The list of designs and the decisions behind them (in Bangla) |
 

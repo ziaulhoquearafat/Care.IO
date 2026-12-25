@@ -1,1 +1,0 @@
-Always show all three ways with the same price, because there is no booking charge. Name what people recognise first (bKash, Nagad), the gateway second. Never collect card details on our own page: both gateways open their own.

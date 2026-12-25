@@ -1,1 +1,0 @@
-Patient, doctor, desk and admin share this shell; only the items differ. 224px wide, icons only below 1180px, a bottom bar with at most five items below 680px. When a role has more than five, the fifth is "More".

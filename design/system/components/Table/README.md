@@ -1,1 +1,0 @@
-Visits, payments, users, reviews and the audit log. Numbers and money align right with `num`. The last column holds the row’s one action. Tables scroll inside their panel on phones; the page never does. Put filters as `tabs` above and always handle "nothing matches".

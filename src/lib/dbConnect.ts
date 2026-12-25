@@ -1,39 +1,23 @@
 import mongoose from "mongoose";
 
-interface MongooseCache {
-  conn: typeof mongoose | null;
-  promise: Promise<typeof mongoose> | null;
-}
+// The old caregiving site used the database named in MONGO_URI. This name wins over it, so old data is never touched.
+const DB_NAME = "care-io-clinic";
 
-// Declare mongoose connection on global to prevent multiple connections in hot reload
-declare global {
-  var mongoose: MongooseCache | undefined;
-}
+// Kept on global so hot reload and warm serverless calls reuse one connection.
+const cache = globalThis as typeof globalThis & {
+  mongoosePromise?: Promise<typeof mongoose>;
+};
 
-let cached = global.mongoose;
+export function dbConnect() {
+  const uri = process.env.MONGO_URI;
+  if (!uri) throw new Error("MONGO_URI is missing. Copy .env.example to .env and fill it in.");
 
-if (!cached) {
-  cached = global.mongoose = { conn: null, promise: null };
-}
-
-const mongooseCache: MongooseCache = cached;
-
-export async function dbConnect() {
-  const MONGODB_URI = process.env.MONGO_URI;
-
-  if (!MONGODB_URI) {
-    throw new Error("Please define the MONGO_URI environment variable inside .env");
-  }
-
-  if (mongooseCache.conn) return mongooseCache.conn;
-  if (!mongooseCache.promise) {
-    mongooseCache.promise = mongoose
-      .connect(MONGODB_URI, {
-        bufferCommands: false,
-      })
-      .then((mongoose) => mongoose);
-  }
-
-  mongooseCache.conn = await mongooseCache.promise;
-  return mongooseCache.conn;
+  cache.mongoosePromise ??= mongoose
+    .connect(uri, { dbName: DB_NAME, bufferCommands: false })
+    .catch((error) => {
+      // Forget the failed attempt, so the next request tries again.
+      cache.mongoosePromise = undefined;
+      throw error;
+    });
+  return cache.mongoosePromise;
 }

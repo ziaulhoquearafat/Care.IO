@@ -15,7 +15,7 @@ The site is being rebuilt. The first version, a caregiving service, is kept on t
 | `docs/DOCTOR_SITE_PLAN.md` | What the site does, its rules, and the phases (in Bangla) |
 | `docs/DESIGN_PLAN.md` | The list of designs and the decisions behind them (in Bangla) |
 
-**Done so far:** Phase 0, a clean start.
+**Done so far:** Phase 0 (a clean start) and Phase 1 (colors, fonts, buttons, forms, the public and dashboard frames).
 
 ## Built with
 
@@ -31,7 +31,7 @@ cp .env.example .env   # then fill in MONGO_URI
 npm run dev
 ```
 
-Open http://localhost:3000. Before you merge, run:
+Open http://localhost:3000. While developing, http://localhost:3000/kit shows every button, form and dashboard frame in one place; it doesn’t exist on the live site. Before you merge, run:
 
 ```bash
 npm run lint

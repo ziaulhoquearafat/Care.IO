@@ -1,0 +1,1 @@
+Use the shadcn Dialog with these styles. The title asks the question, the text says what will happen to the money, and the buttons answer it. Focus goes inside, Escape closes it. On phones it keeps a 14px margin.

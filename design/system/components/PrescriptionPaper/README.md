@@ -1,0 +1,1 @@
+Used when a doctor writes, when the patient reads, and for print. Only the patient and the doctor who wrote it can open it; admins and the desk see a line saying so instead. Always typed, dated and with the doctor’s BMDC number in the real one.

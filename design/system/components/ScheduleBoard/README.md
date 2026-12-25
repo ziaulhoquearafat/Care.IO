@@ -1,0 +1,1 @@
+The main picture on the admin and reception overview, and on the doctor’s Today page with one row. Each block opens that visit. Show either morning or evening at once so names stay readable. The danger line is the present minute and runs behind the blocks. On phones it scrolls sideways inside its own panel.

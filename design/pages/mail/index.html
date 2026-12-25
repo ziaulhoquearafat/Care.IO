@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Care.IO email and print</title>
+<meta name="claude:search" content="Design of every email and printed paper for the Care.IO clinic: booking ticket, reminder, cancellation, refund, prescription notice, password and doctor application emails, plus an A5 prescription, a receipt, an 80 mm ticket and a cash sheet. Shown in desktop and phone width, light and dark, with sample names. Also: transactional email templates, print stylesheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400..800&family=Funnel+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="page.css">
+<link rel="stylesheet" href="print.css">
+</head>
+<body data-theme="light">
+<script>try{document.body.dataset.theme=localStorage.getItem("careio-theme")||"light"}catch{}</script>
+<header class="top"><b class="logo">Care.IO</b><h1>Email and print</h1><div class="sw" id="size" role="group" aria-label="Email width"><button data-w="wide" aria-pressed="true">Computer</button><button data-w="slim" aria-pressed="false">Phone</button></div><button class="mode" id="theme" aria-label="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></svg><span>Dark</span></button></header>
+<div class="frame">
+<nav id="list" aria-label="Emails and papers"></nav>
+<label class="pickr" for="pick">Show<select id="pick"></select></label>
+<main id="stage" tabindex="-1"></main>
+</div>
+<div id="toast" role="status"></div>
+<script src="mails.js"></script>
+<script src="papers.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

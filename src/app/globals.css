@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Mock-ups, not part of the site. */
+@source not "../../design";
+
 @custom-variant dark (&:is(.dark *));
 
 :root {

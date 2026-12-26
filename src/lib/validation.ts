@@ -93,7 +93,7 @@ export function readForm<T>(schema: z.ZodType<T>, form: FormData, lists: string[
   return { state: { errors, values: refill(form) } };
 }
 
-const secret = ["password", "again", "token"];
+const secret = ["password", "again", "token", "current"];
 
 export function refill(form: FormData) {
   const values: Record<string, string> = {};
@@ -178,3 +178,8 @@ export const reviewForm = z.object({
   stars: z.coerce.number().int().min(1).max(5),
   text: z.string().trim().max(500).default(""),
 });
+
+export const detailsForm = registerForm.pick({ name: true, phone: true });
+export const passwordForm = z
+  .object({ current: z.string().min(1, "Enter your password.").max(128, "That’s too long."), password: newPassword, again: z.string() })
+  .refine((f) => f.password === f.again, { path: ["again"], message: "The two passwords aren’t the same." });

@@ -44,7 +44,6 @@ export const menus: Record<Role, MenuItem[]> = {
     { label: "Reviews", href: "/admin/reviews", icon: Star },
     { label: "Users", href: "/admin/users", icon: Users, gap: true },
     { label: "Specialties", href: "/admin/specialties", icon: Building2 },
-    { label: "Settings", href: "/admin/settings", icon: SlidersHorizontal },
     { label: "Audit log", href: "/admin/log", icon: History },
   ],
 };

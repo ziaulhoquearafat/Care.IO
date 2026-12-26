@@ -46,12 +46,11 @@ beforeEach(() => {
 
 describe("each role only gets its own side", () => {
   const pages = {
-    patient: [() => import("@/app/patient/layout"), () => import("@/app/patient/[...page]/page"),
-      () => import("@/app/patient/page"), () => import("@/app/patient/visits/page"), () => import("@/app/patient/family/page"),
-      () => import("@/app/patient/prescriptions/page")],
+    patient: [() => import("@/app/patient/layout"),  () => import("@/app/patient/page"), () => import("@/app/patient/visits/page"), () => import("@/app/patient/family/page"),
+      () => import("@/app/patient/prescriptions/page"),
+      () => import("@/app/patient/settings/page")],
     doctor: [
       () => import("@/app/doctor/layout"),
-      () => import("@/app/doctor/[...page]/page"),
       () => import("@/app/doctor/page"),
       () => import("@/app/doctor/week/page"),
       () => import("@/app/doctor/patients/page"),
@@ -59,11 +58,9 @@ describe("each role only gets its own side", () => {
       () => import("@/app/doctor/hours/page"),
       () => import("@/app/doctor/profile/page"),
     ],
-    desk: [() => import("@/app/desk/layout"), () => import("@/app/desk/[...page]/page"),
-      () => import("@/app/desk/page"), () => import("@/app/desk/new/page")],
+    desk: [() => import("@/app/desk/layout"),  () => import("@/app/desk/page"), () => import("@/app/desk/new/page")],
     admin: [
       () => import("@/app/admin/layout"),
-      () => import("@/app/admin/[...page]/page"),
       () => import("@/app/admin/page"),
       () => import("@/app/admin/doctors/page"),
       () => import("@/app/admin/reviews/page"),
@@ -117,6 +114,8 @@ describe("each role only gets its own side", () => {
       await refused(["admin"], [() => boss.setDoctor(form({})), () => boss.setBlocked(form({})), () => boss.blockNow(form({})), () => boss.settleReview(form({}))]);
       await refused(["doctor"], [async () => (await import("@/app/doctor/profile/actions")).flagReview(form({}))]);
       await refused(["patient"], [async () => (await import("@/app/patient/actions")).review(form({}))]);
+      const settings = await import("@/app/patient/settings/actions");
+      await refused(["patient"], [() => settings.saveProfile({}, form({})), () => settings.changePassword({}, form({}))]);
       if (role !== "doctor") {
         const hours = await import("@/app/doctor/hours/actions");
         const profile = await import("@/app/doctor/profile/actions");

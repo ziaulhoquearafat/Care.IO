@@ -15,7 +15,7 @@ The site is being rebuilt. The first version, a caregiving service, is kept on t
 | `docs/DOCTOR_SITE_PLAN.md` | What the site does, its rules, and the phases (in Bangla) |
 | `docs/DESIGN_PLAN.md` | The list of designs and the decisions behind them (in Bangla) |
 
-**Done so far:** Phase 0 (a clean start) and Phase 1 (colors, fonts, buttons, forms, the public and dashboard frames). Phase 2 (accounts and the four roles) is written and waits for a check on a real database. Phase 3 has started: doctors apply at `/for-doctors/apply`, admins approve them and manage specialties, and doctors set their hours. Visitors can search doctors at `/doctors` and see free times; booking itself is Phase 4. Home, About, Contact and For doctors are built from the approved designs; clinic details in `src/lib/clinic.ts` are samples.
+**Built:** accounts and four roles, doctor applications, search, booking for yourself and family, payment (SSLCommerz, Stripe or at the desk) with refunds, prescriptions, reviews, reminders, reports, an audit log, and the Terms, Privacy and Refunds pages. What is left before real patients is in [docs/LAUNCH.md](docs/LAUNCH.md). Clinic details in `src/lib/clinic.ts` are samples.
 
 ## Built with
 
@@ -40,6 +40,23 @@ npm run build
 ```
 
 The database tests are skipped unless `TEST_MONGO_URI` points at a MongoDB with transactions. They empty its `care-io-test` database.
+
+The end-to-end test books a visit in a real browser, through to the prescription. It needs `E2E_MONGO_URI`, empties `care-io-e2e`, and uses your own Chrome:
+
+```bash
+E2E_MONGO_URI="mongodb://127.0.0.1:27017/?replicaSet=rs0" npm run test:e2e
+```
+
+GitHub runs all of these on every push (`.github/workflows/check.yml`).
+
+## Backups
+
+```bash
+npm run backup -- backups/today
+MONGO_DB=care-io-restore npm run restore -- backups/today
+```
+
+Restore only writes into an empty database. A backup holds patients' details: keep it private.
 
 ## Accounts
 

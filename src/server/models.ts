@@ -2,12 +2,13 @@ import "server-only";
 import { dbConnect } from "@/lib/dbConnect";
 import { Appointment, Family } from "@/models/appointment";
 import { Payment } from "@/models/payment";
+import { Prescription } from "@/models/prescription";
 import { Doctor } from "@/models/doctor";
 import { Specialty } from "@/models/specialty";
 
 /** The models, once connected and once their unique indexes exist. */
 export async function models() {
   await dbConnect();
-  await Promise.all([Doctor.init(), Specialty.init(), Appointment.init(), Family.init(), Payment.init()]);
-  return { Doctor, Specialty, Appointment, Family, Payment };
+  await Promise.all([Doctor.init(), Specialty.init(), Appointment.init(), Family.init(), Payment.init(), Prescription.init()]);
+  return { Doctor, Specialty, Appointment, Family, Payment, Prescription };
 }

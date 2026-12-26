@@ -331,4 +331,61 @@ describe.skipIf(!uri)("on a real database", () => {
       delete process.env.STRIPE_SECRET_KEY;
     }
   }, 30_000);
+
+  it("prescriptions: only the writing doctor and the patient can ever read one", async () => {
+    const visits = await import("@/server/appointments");
+    const rx = await import("@/server/prescriptions");
+    const { rxForm } = await import("@/lib/validation");
+    const { todayKey } = await import("@/lib/time");
+    const patient = await db().collection("user").findOne({ email: "patient@x.test" });
+    const doctor = await db().collection("doctors").findOne({ slug: "dr-farzana-rahman" });
+    const visit = async (status: string, more = {}) => String((await db().collection("appointments").insertOne({
+      doctorId: doctor!._id, day: todayKey(), minute: 900, startAt: new Date(), serial: 9, patientUserId: String(patient!._id), patientEmail: "patient@x.test",
+      patientName: "Rx Person", phone: "01700000001", fee: 1000, status, active: false, pay: "unpaid", source: "online", ...more,
+    })).insertedId);
+    const paper = rxForm.parse({ found: "Secret finding", meds: [{ name: "Napa 500", morning: "1", noon: "0", night: "1", food: "after", days: "5" }], tests: "", advice: "", back: "" });
+    expect(rxForm.safeParse({ ...paper, found: "", meds: [], advice: "" }).success).toBe(false);
+    expect(rxForm.safeParse({ ...paper, meds: [{ ...paper.meds[0], morning: "0", night: "0" }] }).success).toBe(false);
+
+    await as("doc@x.test");
+    expect(await rx.sign(await visit("confirmed"), paper)).toBe(false); // not seen yet
+    const id = await visit("checked_in");
+    const before = world.mail.length;
+    expect(await Promise.all([rx.sign(id, paper), rx.sign(id, paper)])).toEqual([true, true]);
+    expect(await db().collection("prescriptions").countDocuments({})).toBe(1);
+    expect(world.mail.length - before).toBe(1);
+    expect((await db().collection("appointments").findOne({ _id: new mongoose.Types.ObjectId(id) }))!.status).toBe("completed");
+    expect((await rx.doctorVisit(id))!.paper!.found).toBe("Secret finding");
+    expect((await rx.myPatients("rx"))![0].visits[0]).toMatchObject({ id, written: true });
+
+    // Put right the same day; not afterwards.
+    expect(await rx.sign(id, { ...paper, advice: "Rest" })).toBe(true);
+    expect((await rx.doctorVisit(id))!.paper).toMatchObject({ advice: "Rest", corrected: true });
+    await db().collection("prescriptions").updateOne({}, { $set: { signedAt: new Date(Date.now() - 2 * 86_400_000) } });
+    expect(await rx.sign(id, paper)).toBe(false);
+    expect((await rx.doctorVisit(id))!.canWrite).toBe(false);
+
+    await as("patient@x.test");
+    expect(await rx.myPrescriptions()).toHaveLength(1);
+    expect(JSON.stringify(await visits.myVisits())).not.toContain("Secret finding");
+    await expect(rx.sign(id, paper)).rejects.toThrow("404");
+
+    await as("stranger@x.test");
+    expect(await rx.myPrescriptions()).toHaveLength(0);
+
+    // Another doctor gets nothing, and staff are turned away.
+    await make("doc2@x.test", "doctor");
+    await db().collection("doctors").insertOne({ ...doctor!, _id: new mongoose.Types.ObjectId(), userId: String((await db().collection("user").findOne({ email: "doc2@x.test" }))!._id), slug: "dr-other", bmdcNo: "A-99999" });
+    await as("doc2@x.test");
+    expect(await rx.doctorVisit(id)).toBeNull();
+    expect(await rx.sign(id, paper)).toBe(false);
+    expect(await rx.myPatients("")).toHaveLength(0);
+    for (const staff of ["admin@x.test", "desk@x.test"]) {
+      await as(staff);
+      await expect(rx.doctorVisit(id)).rejects.toThrow("404");
+      await expect(rx.myPrescriptions()).rejects.toThrow("404");
+      await expect(rx.myPatients("")).rejects.toThrow("404");
+      expect(JSON.stringify(await visits.deskDay(todayKey()))).not.toContain("Secret finding");
+    }
+  }, 30_000);
 });

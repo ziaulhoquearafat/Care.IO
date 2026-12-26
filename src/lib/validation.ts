@@ -145,3 +145,31 @@ export const deskForm = z.object({
 });
 
 export const moveForm = z.object(slot);
+
+export const doses = ["0", "½", "1", "1½", "2", "3"] as const;
+export const foods = { after: "after food", before: "before food", any: "with or without food" } as const;
+const line = (max: number) => z.string().trim().max(max, `Use ${max} characters or fewer.`);
+
+export const rxForm = z
+  .object({
+    found: line(1000),
+    meds: z
+      .array(
+        z.object({
+          name: line(100).min(1, "Name the medicine, or remove the empty line."),
+          morning: z.enum(doses),
+          noon: z.enum(doses),
+          night: z.enum(doses),
+          food: z.enum(["after", "before", "any"]),
+          days: z.coerce.number("Say for how many days.").int("Use whole days.").min(1, "Say for how many days.").max(365, "Use 365 days or fewer."),
+        }),
+      )
+      .max(20, "Use 20 medicines or fewer."),
+    tests: line(500),
+    advice: line(1000),
+    back: line(100),
+  })
+  .refine((r) => r.found || r.meds.length || r.advice, "Write what you found, a medicine or some advice first.")
+  .refine((r) => r.meds.every((m) => [m.morning, m.noon, m.night].some((d) => d !== "0")), "One medicine has no dose. Set morning, noon or night.");
+
+export type Rx = z.infer<typeof rxForm>;

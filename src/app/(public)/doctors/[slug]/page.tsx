@@ -58,7 +58,7 @@ export default async function DoctorPage({ params, searchParams }: PageProps<"/d
           <div data-rise className="rounded-panel border bg-card p-6 lg:sticky lg:top-22">
             <h2 className="text-heading-md">{nextFree(d) ? "Choose a time" : `${d.name} is away`}</h2>
             {nextFree(d) ? (
-              <Book days={d.days} fee={d.fee} start={{ day: String(day ?? ""), time: Number(time) }} />
+              <Book slug={d.slug} days={d.days} fee={d.fee} start={{ day: String(day ?? ""), time: Number(time) }} />
             ) : (
               <p className="mt-3 text-muted-foreground">
                 {d.awayUntil ? `Away until ${dayLabel(d.awayUntil)}.` : "No times this week."} <Link href={`/doctors?specialty=${d.specialty.slug}`} className="font-semibold text-link underline underline-offset-4">See who else is free</Link>

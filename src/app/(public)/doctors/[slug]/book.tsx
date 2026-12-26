@@ -1,14 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Notice } from "@/components/ui/notice";
-import { clinic } from "@/lib/clinic";
 import { clockTime, dayLabel, dayOfMonth, shortDay, taka } from "@/lib/time";
 
 const parts = [["Morning", 0, 720], ["Afternoon", 720, 1020], ["Evening", 1020, 1440]] as const;
 
-export function Book({ days, fee, start }: { days: { key: string; times: number[] }[]; fee: number; start: { day: string; time: number } }) {
+export function Book({ slug, days, fee, start }: { slug: string; days: { key: string; times: number[]; sits: boolean }[]; fee: number; start: { day: string; time: number } }) {
   const first = days.find((d) => d.key === start.day && d.times.length) ?? days.find((d) => d.times.length)!;
   const [key, setKey] = useState(first.key);
   const [at, setAt] = useState(first.times.includes(start.time) ? start.time : null);
@@ -26,7 +25,7 @@ export function Book({ days, fee, start }: { days: { key: string; times: number[
             className="grid min-w-16 shrink-0 justify-items-center rounded-control border-[1.5px] border-input py-2 text-small disabled:border-dashed disabled:text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground">
             {shortDay(d.key)}
             <b className="text-heading-sm">{dayOfMonth(d.key)}</b>
-            {d.times.length ? `${d.times.length} free` : "Off"}
+            {d.times.length ? `${d.times.length} free` : d.sits ? "Full" : "Off"}
           </button>
         ))}
       </div>
@@ -46,17 +45,13 @@ export function Book({ days, fee, start }: { days: { key: string; times: number[
           </div>
         );
       })}
-      {/* Booking itself arrives in Phase 4. Until then this says so instead of pretending. */}
       <div aria-live="polite" className="mt-5">
         {at === null ? (
-          <p className="text-muted-foreground">Pick a time to see how to book it.</p>
+          <p className="text-muted-foreground">Pick a time to book it.</p>
         ) : (
-          <>
-            <Notice title={`${dayLabel(key)}, ${clockTime(at)}`}>Online booking opens soon. Call the desk and they’ll book this time for you.</Notice>
-            <Button asChild variant="sky" size="lg" className="mt-3 w-full">
-              <a href={`tel:${clinic.phone.replace(/\s/g, "")}`}>Call {clinic.phone}</a>
-            </Button>
-          </>
+          <Button asChild variant="sky" size="lg" className="w-full">
+            <Link href={`/book/${slug}?day=${key}&time=${at}`}>Book {dayLabel(key)}, {clockTime(at)}</Link>
+          </Button>
         )}
       </div>
     </>

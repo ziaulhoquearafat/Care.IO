@@ -1,5 +1,8 @@
+import { LogOut } from "lucide-react";
 import Link from "next/link";
+import { signOut } from "@/app/(auth)/actions";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Button } from "@/components/ui/button";
 import { type Counts, DashboardNav } from "./dashboard-nav";
 import { menus, type Role, roleNames } from "./menus";
 
@@ -45,7 +48,7 @@ export function DashboardShell({
   );
 }
 
-/** Title, one line under it, the light/dark switch, then the page's main button. */
+/** Title, one line under it, the light/dark switch, sign out, then the page's main button. */
 export function DashboardHeader({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
   return (
     <header className="mb-5 flex flex-wrap items-center gap-3">
@@ -54,6 +57,11 @@ export function DashboardHeader({ title, sub, children }: { title: string; sub?:
         {sub && <p className="text-muted-foreground">{sub}</p>}
       </div>
       <ThemeToggle wordClass="max-md:sr-only" />
+      <form action={signOut}>
+        <Button type="submit" variant="outline" size="icon" aria-label="Sign out" title="Sign out" className="border-border bg-card">
+          <LogOut strokeWidth={1.8} aria-hidden />
+        </Button>
+      </form>
       {children}
     </header>
   );

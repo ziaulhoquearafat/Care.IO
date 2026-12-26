@@ -101,3 +101,47 @@ export function refill(form: FormData) {
   for (const [key, value] of form) if (typeof value === "string" && !secret.includes(key) && !key.startsWith("$")) values[key] = key in values ? `${values[key]},${value}` : value;
   return values;
 }
+
+const age = whole(0, 120, "Enter an age from 0 to 120. Use 0 for a baby.");
+const optionalPhone = z.union([z.string().trim().length(0), phone]);
+const slot = {
+  day: z.iso.date("Pick a day."),
+  minute: whole(0, 1439, "Pick a time."),
+};
+
+export const bookForm = z
+  .object({
+    ...slot,
+    who: z.union([z.literal("me"), z.literal("new"), objectId("Choose a person.")], "Choose a person."),
+    name: z.string().trim().max(80, "Use 80 characters or fewer."),
+    age: z.string().trim(),
+    relation: z.string().trim().max(30, "Use 30 characters or fewer."),
+    phone: optionalPhone,
+    why: z.string().trim().max(500, "Use 500 characters or fewer."),
+    pay: z.enum(["desk", "sslcommerz", "stripe"], "Choose how to pay.").default("desk"),
+  })
+  .superRefine((f, ctx) => {
+    if (f.who !== "new") return;
+    if (!f.name) ctx.addIssue({ code: "custom", path: ["name"], message: "Enter the name so the desk knows who to call." });
+    if (!age.safeParse(f.age).success) ctx.addIssue({ code: "custom", path: ["age"], message: "Enter an age from 0 to 120. Use 0 for a baby." });
+  });
+
+export const memberForm = z.object({
+  id: z.union([z.literal(""), objectId("Reload the page.")]),
+  name: name("Enter their name."),
+  relation: z.string().trim().min(1, "Say who they are to you.").max(30, "Use 30 characters or fewer."),
+  age,
+  phone: optionalPhone,
+});
+
+export const deskForm = z.object({
+  ...slot,
+  doctor: z.string().min(1, "Choose a doctor."),
+  name: name("Enter the patient’s name."),
+  phone,
+  age,
+  payNow: z.enum(["cash", "card", "later"], "Choose how they pay."),
+  here: z.literal("on").optional(),
+});
+
+export const moveForm = z.object(slot);

@@ -1,6 +1,6 @@
 // Runs only against a real MongoDB with transactions (a replica set), given as TEST_MONGO_URI.
 // It empties the "care-io-test" database there, and nothing else.
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import mongoose from "mongoose";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { world } from "./world";
@@ -177,4 +177,158 @@ describe.skipIf(!uri)("on a real database", () => {
     const slugs = await db().collection("doctors").distinct("slug");
     expect(new Set(slugs).size).toBe(2);
   });
+
+  it("booking: twenty at once get one time, and money and time rules hold", async () => {
+    const visits = await import("@/server/appointments");
+    const { publicDoctors } = await import("@/server/public");
+    const { comingDays } = await import("@/lib/slots");
+    const { todayKey } = await import("@/lib/time");
+    const days = comingDays(todayKey());
+    await db().collection("doctors").updateOne(
+      { slug: "dr-farzana-rahman" },
+      { $set: { schedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, from: 600, to: 720 })), timeOff: [], fee: 1000 } },
+    );
+    await db().collection("limits").deleteMany({});
+    await make("patient@x.test", "patient");
+    await as("patient@x.test");
+    const ask = { who: "me", name: "", age: "", relation: "", phone: "", why: "Fever" };
+    const slug = "dr-farzana-rahman";
+
+    const results = await Promise.all(Array.from({ length: 20 }, () => visits.book(slug, { ...ask, day: days[1], minute: 600 })));
+    expect(results.filter((r) => "id" in r)).toHaveLength(1);
+    expect(results.filter((r) => "taken" in r)).toHaveLength(19);
+    const { id } = results.find((r) => "id" in r) as { id: string };
+    const free = async () => (await publicDoctors({ slug }))[0].days[1].times;
+    expect(await free()).not.toContain(600);
+    await db().collection("limits").deleteMany({}); // the hourly limit on bookings is used up
+    expect(await visits.book(slug, { ...ask, day: days[1], minute: 610 })).toEqual({ taken: true }); // not a time they sit
+
+    // Someone else sees nothing of it.
+    await make("stranger@x.test", "patient");
+    await as("stranger@x.test");
+    expect(await visits.myVisit(id)).toBeNull();
+    expect(await visits.cancelMine(id)).toBe(false);
+    expect(await visits.moveMine(id, days[2], 600)).toBe("no");
+    await expect(visits.deskDay(days[1])).rejects.toThrow("404");
+
+    await as("patient@x.test");
+    expect(await visits.moveMine(id, days[2], 620)).toBe("moved");
+    expect(await free()).toContain(600);
+    expect(await visits.moveMine(id, days[3], 600)).toBe("no"); // only once
+    expect((await visits.myVisit(id))!.serial).toBe(2);
+    expect(await visits.cancelMine(id)).toBe(true);
+    expect((await visits.myVisit(id))!.status).toBe("cancelled");
+
+    // Paid at the desk, then cancelled by the clinic: the money is owed back.
+    await make("desk@x.test", "desk");
+    await as("desk@x.test");
+    const walkIn = { doctor: slug, day: days[2], minute: 620, name: "Abdul Karim", phone: "01800000000", age: 60, payNow: "cash" as const };
+    expect(await visits.deskBook(walkIn)).toEqual({ serial: 2 }); // the cancelled time is free again
+    expect(await visits.deskBook(walkIn)).toEqual({ taken: true });
+    const paid = (await visits.deskDay(days[2])).visits.find((v) => v.status === "confirmed")!;
+    expect(paid.why).toBe(""); // the desk never reads why someone is coming
+    expect((await visits.deskDay(days[2])).cash).toBe(1000);
+    await visits.deskCancel(paid.id);
+    expect((await visits.deskDay(days[2])).visits.find((v) => v.id === paid.id)!.pay).toBe("refund_pending");
+
+    // Seen at the full fee, so the next visit within 14 days is half.
+    await db().collection("appointments").insertOne({ ...(await db().collection("appointments").findOne({ patientName: "Abdul Karim" }))!, _id: new mongoose.Types.ObjectId(), day: todayKey(), startAt: new Date(), status: "completed", halfFrom: null, active: false });
+    expect(await visits.deskBook({ ...walkIn, minute: 640, payNow: "later" as never })).toEqual({ serial: 3 });
+    expect((await visits.deskDay(days[2])).visits.find((v) => v.minute === 640)!.fee).toBe(500);
+
+    // A break cancels what was booked in it.
+    await as("doc@x.test");
+    expect(await visits.bookedDuring(days[2], days[2])).toBe(1);
+    await visits.cancelDuring(days[2], days[2]);
+    expect(await visits.bookedDuring(days[2], days[2])).toBe(0);
+  }, 30_000);
+
+  it("online payment: holds the time, trusts only checked money, once, and returns the rest", async () => {
+    const visits = await import("@/server/appointments");
+    const payments = await import("@/server/payments");
+    const { publicDoctors } = await import("@/server/public");
+    const { comingDays } = await import("@/lib/slots");
+    const { todayKey } = await import("@/lib/time");
+    const day = comingDays(todayKey())[4];
+    const slug = "dr-farzana-rahman";
+    await db().collection("limits").deleteMany({});
+    process.env.STRIPE_SECRET_KEY = "sk_test_not_real";
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
+    const real = globalThis.fetch;
+    let broken = false;
+    globalThis.fetch = (async () => (broken ? new Response("{}", { status: 500 }) : Response.json({ url: "https://checkout.stripe.test/pay" }))) as typeof fetch;
+    const ask = { who: "me", name: "", age: "", relation: "", phone: "", why: "", day, pay: "stripe" as const };
+    const row = (minute: number) => db().collection("appointments").findOne({ day, minute }, { sort: { createdAt: -1 } });
+    const attempt = async (id: unknown) => (await db().collection("payments").find({ appointmentId: id }).toArray()).at(-1)!;
+    const free = async () => (await publicDoctors({ slug }))[0].days.find((d) => d.key === day)!.times;
+    const lapse = (id: unknown) => db().collection("appointments").updateOne({ _id: id as never }, { $set: { holdUntil: new Date(Date.now() - 1000) } });
+    const stripeSays = (tranId: string, amount: number) => {
+      const payload = JSON.stringify({ type: "checkout.session.completed", data: { object: { client_reference_id: tranId, payment_status: "paid", amount_total: amount, currency: "bdt", payment_intent: "pi_1" } } });
+      const t = Math.floor(Date.now() / 1000);
+      const sign = createHmac("sha256", "whsec_test").update(`${t}.${payload}`).digest("hex");
+      return payments.stripeEvent(payload, `t=${t},v1=${sign}`);
+    };
+    try {
+      await as("patient@x.test");
+      broken = true;
+      expect(await visits.book(slug, { ...ask, minute: 600 })).toHaveProperty("refused");
+      expect(await free()).toContain(600); // a gateway that fails leaves nothing held
+      broken = false;
+
+      expect(await visits.book(slug, { ...ask, minute: 600 })).toEqual({ url: "https://checkout.stripe.test/pay" });
+      expect(await free()).not.toContain(600);
+      const first = (await row(600))!;
+      expect(first).toMatchObject({ status: "pending_payment", pay: "unpaid" });
+      const paid = await attempt(first._id);
+      expect(await payments.stripeEvent("{}", "t=1,v1=" + "0".repeat(64))).toBe(false);
+
+      // The same news twice, together: one payment, one confirmation, one email.
+      const before = world.mail.length;
+      await Promise.all([stripeSays(paid.tranId, paid.amount), stripeSays(paid.tranId, paid.amount)]);
+      await stripeSays(paid.tranId, paid.amount);
+      expect(await row(600)).toMatchObject({ status: "confirmed", pay: "paid", method: "stripe" });
+      expect((await attempt(first._id)).status).toBe("paid");
+      expect(world.mail.length - before).toBe(1);
+
+      // The wrong amount never confirms; the money is listed to go back.
+      await visits.book(slug, { ...ask, minute: 620 });
+      const short = await attempt((await row(620))!._id);
+      await stripeSays(short.tranId, 100);
+      expect(await row(620)).toMatchObject({ status: "pending_payment", pay: "unpaid" });
+      expect((await attempt(short.appointmentId)).status).toBe("refund_pending");
+
+      // Money after the hold ran out: taken back if nobody else has the time.
+      await visits.book(slug, { ...ask, minute: 640 });
+      const late = (await row(640))!;
+      await lapse(late._id);
+      expect(await free()).toContain(640);
+      await stripeSays((await attempt(late._id)).tranId, late.fee * 100);
+      expect(await row(640)).toMatchObject({ status: "confirmed", pay: "paid" });
+
+      // ...and listed to go back if someone else booked it meanwhile.
+      await visits.book(slug, { ...ask, minute: 660 });
+      const slow = (await row(660))!;
+      await lapse(slow._id);
+      await as("stranger@x.test");
+      expect(await visits.book(slug, { ...ask, pay: "desk", minute: 660 })).toHaveProperty("id");
+      await stripeSays((await attempt(slow._id)).tranId, slow.fee * 100);
+      expect((await db().collection("appointments").findOne({ _id: slow._id }))!.status).toBe("expired");
+      expect((await attempt(slow._id)).status).toBe("refund_pending");
+
+      // Cancelling a paid visit in time puts it on the admin's list, and only the admin can close it.
+      await as("patient@x.test");
+      expect(await visits.cancelMine(String(first._id))).toBe(true);
+      expect((await attempt(first._id)).status).toBe("refund_pending");
+      await expect(payments.refundList()).rejects.toThrow("404");
+      await as("admin@x.test");
+      const due = await payments.refundList();
+      expect(due).toHaveLength(4); // the fourth is the desk cash cancelled in the test above
+      for (const r of due) await payments.markRefunded(r.id);
+      expect(await payments.refundList()).toHaveLength(0);
+      expect((await db().collection("appointments").findOne({ _id: first._id }))!.pay).toBe("refunded");
+    } finally {
+      globalThis.fetch = real;
+      delete process.env.STRIPE_SECRET_KEY;
+    }
+  }, 30_000);
 });

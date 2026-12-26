@@ -20,3 +20,17 @@ export function slotsFor(schedule: Sitting[], timeOff: Away[], key: string) {
   for (let t = sitting.from; t + VISIT <= sitting.to; t += VISIT) slots.push(t);
   return slots;
 }
+
+/** The instant a visit starts. Dhaka is six hours ahead all year. */
+export const startOf = (key: string, minute: number) => new Date(Date.parse(`${key}T00:00:00+06:00`) + minute * 60_000);
+
+/** The number called at the desk: the place of the time in that day's sitting. */
+export const serialOf = (schedule: Sitting[], key: string, minute: number) =>
+  (minute - schedule.find((s) => s.day === weekday(key))!.from) / VISIT + 1;
+
+/** A patient gets the fee back, or may move the visit, until six hours before. */
+export const inTime = (startAt: Date, now = Date.now()) => startAt.getTime() - now >= 6 * 3_600_000;
+
+/** The day of a full-fee visit that makes one on `key` half price: seen within the 14 days before. */
+export const halfFrom = (fullVisits: string[], key: string) =>
+  fullVisits.filter((d) => d < key && Date.parse(key) - Date.parse(d) <= 14 * 86_400_000).sort().at(-1) ?? null;

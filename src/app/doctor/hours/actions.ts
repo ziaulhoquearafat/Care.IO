@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { dayNames, times, todayKey, week } from "@/lib/time";
 import { type FormState, readForm, timeOffForm } from "@/lib/validation";
 import { requireRole } from "@/server/auth";
+import * as visits from "@/server/appointments";
 import * as doctors from "@/server/doctors";
 
 const here = "/doctor/hours";
@@ -28,7 +29,15 @@ export async function addTimeOff(_: FormState, form: FormData): Promise<FormStat
   const read = readForm(timeOffForm, form);
   if ("state" in read) return read.state;
   if (read.data.from < todayKey()) return { errors: { from: "This day has passed." } };
+  const booked = await visits.bookedDuring(read.data.from, read.data.to);
+  // Asked first: the answer has to be about these same days.
+  if (booked && form.get("confirm") !== `${read.data.from}|${read.data.to}`)
+    return {
+      problem: { title: `${booked} ${booked === 1 ? "visit is" : "visits are"} booked in those days`, text: "Adding this time off cancels them and emails the patients." },
+      values: { ...read.data, confirm: `${read.data.from}|${read.data.to}` },
+    };
   await doctors.addTimeOff(read.data);
+  if (booked) await visits.cancelDuring(read.data.from, read.data.to);
   revalidatePath(here);
   return { done: "Saved" };
 }

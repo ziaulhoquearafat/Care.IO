@@ -10,10 +10,10 @@ import { world } from "./world";
 // No MongoDB here: the doctor pages see empty lists. tests/database.test.ts covers what's in them.
 vi.mock("@/server/models", () => {
   const empty: Record<string, unknown> = {};
-  Object.assign(empty, { sort: () => empty, lean: async () => [] });
+  Object.assign(empty, { sort: () => empty, limit: () => empty, lean: async () => [] });
   const one = { sort: () => one, lean: async () => null };
   const model = { find: () => empty, findOne: () => one, aggregate: async () => [], countDocuments: async () => 0 };
-  return { models: async () => ({ Doctor: model, Specialty: model }) };
+  return { models: async () => ({ Doctor: model, Specialty: model, Appointment: model, Family: model, Payment: model }) };
 });
 
 const PASSWORD = "three words here";
@@ -46,24 +46,31 @@ beforeEach(() => {
 
 describe("each role only gets its own side", () => {
   const pages = {
-    patient: [() => import("@/app/patient/layout"), () => import("@/app/patient/[[...page]]/page")],
+    patient: [() => import("@/app/patient/layout"), () => import("@/app/patient/[...page]/page"),
+      () => import("@/app/patient/page"), () => import("@/app/patient/visits/page"), () => import("@/app/patient/family/page")],
     doctor: [
       () => import("@/app/doctor/layout"),
-      () => import("@/app/doctor/[[...page]]/page"),
+      () => import("@/app/doctor/[...page]/page"),
+      () => import("@/app/doctor/page"),
+      () => import("@/app/doctor/week/page"),
       () => import("@/app/doctor/hours/page"),
       () => import("@/app/doctor/profile/page"),
     ],
-    desk: [() => import("@/app/desk/layout"), () => import("@/app/desk/[[...page]]/page")],
+    desk: [() => import("@/app/desk/layout"), () => import("@/app/desk/[...page]/page"),
+      () => import("@/app/desk/page"), () => import("@/app/desk/new/page")],
     admin: [
       () => import("@/app/admin/layout"),
       () => import("@/app/admin/[[...page]]/page"),
       () => import("@/app/admin/users/page"),
       () => import("@/app/admin/applications/page"),
       () => import("@/app/admin/specialties/page"),
+      () => import("@/app/admin/visits/page"),
+      () => import("@/app/admin/payments/page"),
+      () => import("@/app/admin/refunds/page"),
     ],
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a layout and a page take different props
-  const open = async (load: () => Promise<{ default: any }>) => (await load()).default({ children: null, params: Promise.resolve({}) });
+  const open = async (load: () => Promise<{ default: any }>) => (await load()).default({ children: null, params: Promise.resolve({}), searchParams: Promise.resolve({}) });
 
   for (const role of roles)
     it(`${role}`, async () => {
@@ -83,6 +90,20 @@ describe("each role only gets its own side", () => {
         for (const act of [() => save({}, form({})), () => show(id, true), () => move(id, 1), () => applications.approve({}, form({ id })), () => applications.decline({}, form({ id })), () => applications.offerMeeting({}, form({ id }))])
           await expect(act()).rejects.toThrow("404");
       }
+      const refused = async (only: string[], acts: (() => Promise<unknown>)[]) => {
+        if (!only.includes(role)) for (const act of acts) await expect(act()).rejects.toThrow("404");
+      };
+      const patient = await import("@/app/patient/actions");
+      const booking = await import("@/app/(public)/book/actions");
+      await refused(["patient"], [() => booking.bookVisit("x", {}, form({})), () => patient.cancelVisit(form({ id: "x" })), () => patient.moveVisit("x", form({})), () => patient.saveMember({}, form({})), () => patient.removeMember(form({ id: "x" }))]);
+      const desk = await import("@/app/desk/actions");
+      await refused(["desk", "admin"], [() => desk.checkIn(form({})), () => desk.noShow(form({})), () => desk.takePayment(form({})), () => desk.cancel(form({})), () => desk.book({}, form({}))]);
+      const doctor = await import("@/app/doctor/actions");
+      await refused(["doctor"], [() => doctor.finish(form({})), () => doctor.cancel(form({}))]);
+      const paying = await import("@/app/(public)/book/pay/actions");
+      await refused(["patient"], [() => paying.payOnline("x", form({})), () => paying.payAtDesk("x")]);
+      const refunds = await import("@/app/admin/refunds/actions");
+      await refused(["admin"], [() => refunds.markRefunded(form({}))]);
       if (role !== "doctor") {
         const hours = await import("@/app/doctor/hours/actions");
         const profile = await import("@/app/doctor/profile/actions");

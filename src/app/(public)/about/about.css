@@ -1,0 +1,31 @@
+/* The approved About design (design/pages/about). */
+.about {
+  section { position: relative; }
+  h1, h2 { letter-spacing: -.045em; }
+  h2 { font-size: clamp(36px, 5.2vw, 76px); line-height: 1.06; }
+  .lift { height: 100svh; min-height: 640px; max-height: 1100px; margin-top: -72px; overflow: hidden; color: #fff; background: #0d2036; }
+  .lift img { object-fit: cover; scale: 1.2; }
+  .veil { position: absolute; inset: 0; background: linear-gradient(to top, rgba(8,20,36,.92), rgba(8,20,36,.3) 62%, rgba(8,20,36,.5)); }
+  .lift h1 { position: absolute; left: clamp(18px,4.5vw,72px); bottom: clamp(150px,22vh,220px); font-size: clamp(50px,10vw,162px); line-height: .94; }
+  .lift > p { position: absolute; left: clamp(18px,4.5vw,72px); bottom: clamp(44px,8vh,84px); font-size: clamp(18px,1.5vw,22px); max-width: 36ch; }
+  .why { padding-block: clamp(110px,18vh,220px); }
+  .why p { font: 500 clamp(29px,4.3vw,62px)/1.18 var(--font-display); letter-spacing: -.025em; max-width: 23em; text-wrap: pretty; }
+  /* Each promise stays put while the next one slides over it. */
+  .vow { position: sticky; top: 0; min-height: 100svh; display: grid; align-content: space-between; gap: 40px; padding: clamp(110px,16vh,170px) max(clamp(18px,4.5vw,72px), calc(50vw - 660px)) clamp(50px,9vh,90px); }
+  .vow h2 { font-size: clamp(46px,8.8vw,142px); line-height: .96; max-width: 9.5em; }
+  .vow p { font-size: clamp(19px,1.8vw,26px); line-height: 1.45; max-width: 34em; }
+  .v1 { background: var(--sky); color: var(--on-sky); }
+  .v2 { background: var(--navy); color: var(--on-navy); }
+  .v3 { background: var(--crimson); color: #fff; }
+  .wont { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: clamp(30px,6vw,110px); padding-block: clamp(90px,14vh,170px); }
+  .wont li { padding: 20px 0; border-top: 1px solid var(--line); font-size: clamp(18px,1.5vw,21px); color: var(--ink-muted); }
+  .wont li:last-child { border-bottom: 1px solid var(--line); }
+  .wont b { color: var(--ink); }
+  .lastcall { height: min(94svh,840px); min-height: 560px; overflow: hidden; color: #fff; display: flex; align-items: end; }
+  .lastcall img { object-fit: cover; scale: 1.28; }
+  .lastcall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(8,20,36,.92), rgba(8,20,36,.14) 80%); }
+  .lastcall .wrap { position: relative; z-index: 1; padding-bottom: 60px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 28px; }
+  .lastcall h2 { font-size: clamp(44px,8vw,128px); }
+  @media (max-width: 1000px) { .wont { grid-template-columns: minmax(0,1fr); } }
+  @media (max-width: 680px) { .vow h2 { font-size: clamp(42px,13vw,72px); } }
+}

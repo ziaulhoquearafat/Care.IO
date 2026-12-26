@@ -1,0 +1,26 @@
+/* The approved Contact design (design/pages/about), without the message form. */
+.contact {
+  .reach { background: #0d2036; color: var(--on-navy); margin-top: -72px; padding: clamp(120px,18vh,170px) 0 clamp(60px,9vh,100px); overflow: hidden; }
+  .reach .wrap { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: clamp(36px,5vw,90px); align-items: center; }
+  h1 { font-size: clamp(50px,7.4vw,118px); line-height: .96; letter-spacing: -.045em; }
+  .tel { display: block; font: 600 clamp(34px,4.2vw,62px)/1 var(--font-display); letter-spacing: -.03em; color: var(--sky); margin: clamp(30px,5vh,54px) 0 12px; white-space: nowrap; }
+  .reach dl { margin-top: 34px; }
+  .reach dl div { display: grid; grid-template-columns: 100px 1fr; padding: 14px 0; border-top: 1px solid var(--navy-line); }
+  .reach dt { color: var(--on-navy-muted); }
+  .reach dd { font-weight: 600; overflow-wrap: anywhere; }
+  .map svg { width: 100%; height: auto; border-radius: 18px; background: #16395d; display: block; }
+  .map figcaption { margin-top: 12px; color: var(--on-navy-muted); font-size: 15px; }
+  .map a { color: var(--sky); text-decoration: underline; text-underline-offset: 4px; }
+  .blocks { fill: #214d78; } .lake { fill: #5fb0dd; }
+  .road { fill: none; stroke: #0d2036; stroke-width: 38; }
+  .dash { fill: none; stroke: #5f84a8; stroke-width: 2.5; stroke-dasharray: 14 14; }
+  .route { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+  .pin path { fill: #a8213c; stroke: #fff; stroke-width: 5; } .pin circle { fill: #fff; }
+  .map text { fill: #fff; font: 600 21px var(--font-sans); }
+  .open-hours { display: grid; grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); gap: clamp(36px,6vw,110px); padding-block: clamp(80px,13vh,150px); }
+  .open-hours h2 { font-size: clamp(36px,5.2vw,76px); line-height: 1.06; letter-spacing: -.03em; }
+  .open-hours p { margin-top: 20px; color: var(--ink-muted); max-width: 40ch; }
+  .hours div { display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); color: var(--ink-muted); }
+  .hours .now { color: var(--ink); font-weight: 700; }
+  @media (max-width: 1000px) { .reach .wrap, .open-hours { grid-template-columns: minmax(0,1fr); } }
+}

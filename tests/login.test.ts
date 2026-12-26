@@ -7,6 +7,15 @@ import { inviteStaff, listUsers } from "@/server/users";
 import type { Role } from "@/components/dashboard/menus";
 import { world } from "./world";
 
+// No MongoDB here: the doctor pages see empty lists. tests/database.test.ts covers what's in them.
+vi.mock("@/server/models", () => {
+  const empty: Record<string, unknown> = {};
+  Object.assign(empty, { sort: () => empty, lean: async () => [] });
+  const one = { sort: () => one, lean: async () => null };
+  const model = { find: () => empty, findOne: () => one, aggregate: async () => [], countDocuments: async () => 0 };
+  return { models: async () => ({ Doctor: model, Specialty: model }) };
+});
+
 const PASSWORD = "three words here";
 const roles = Object.keys(homes) as Role[];
 const form = (fields: Record<string, string>) => {
@@ -38,9 +47,20 @@ beforeEach(() => {
 describe("each role only gets its own side", () => {
   const pages = {
     patient: [() => import("@/app/patient/layout"), () => import("@/app/patient/[[...page]]/page")],
-    doctor: [() => import("@/app/doctor/layout"), () => import("@/app/doctor/[[...page]]/page")],
+    doctor: [
+      () => import("@/app/doctor/layout"),
+      () => import("@/app/doctor/[[...page]]/page"),
+      () => import("@/app/doctor/hours/page"),
+      () => import("@/app/doctor/profile/page"),
+    ],
     desk: [() => import("@/app/desk/layout"), () => import("@/app/desk/[[...page]]/page")],
-    admin: [() => import("@/app/admin/layout"), () => import("@/app/admin/[[...page]]/page"), () => import("@/app/admin/users/page")],
+    admin: [
+      () => import("@/app/admin/layout"),
+      () => import("@/app/admin/[[...page]]/page"),
+      () => import("@/app/admin/users/page"),
+      () => import("@/app/admin/applications/page"),
+      () => import("@/app/admin/specialties/page"),
+    ],
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a layout and a page take different props
   const open = async (load: () => Promise<{ default: any }>) => (await load()).default({ children: null, params: Promise.resolve({}) });
@@ -57,6 +77,17 @@ describe("each role only gets its own side", () => {
         await expect(inviteStaff({ name: "X", email: "x@example.com", role: "admin" })).rejects.toThrow("404");
         await expect(invite({}, form({ name: "X", email: "x@example.com", role: "admin" }))).rejects.toThrow("404");
         expect(row("x@example.com")).toBeUndefined();
+        const { save, show, move } = await import("@/app/admin/specialties/actions");
+        const applications = await import("@/app/admin/applications/actions");
+        const id = "0".repeat(24);
+        for (const act of [() => save({}, form({})), () => show(id, true), () => move(id, 1), () => applications.approve({}, form({ id })), () => applications.decline({}, form({ id })), () => applications.offerMeeting({}, form({ id }))])
+          await expect(act()).rejects.toThrow("404");
+      }
+      if (role !== "doctor") {
+        const hours = await import("@/app/doctor/hours/actions");
+        const profile = await import("@/app/doctor/profile/actions");
+        for (const act of [() => hours.saveWeek({}, form({})), () => hours.addTimeOff({}, form({})), () => hours.removeTimeOff(form({ id: "x" })), () => profile.save({}, form({ fee: "1" })), () => profile.changePhoto("{}")])
+          await expect(act()).rejects.toThrow("404");
       }
     });
 

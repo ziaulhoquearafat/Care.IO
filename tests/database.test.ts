@@ -471,4 +471,45 @@ describe.skipIf(!uri)("on a real database", () => {
     expect(await getUser()).not.toBeNull();
     expect((await db().collection("logs").find({}).toArray()).length).toBeGreaterThan(3);
   }, 30_000);
+
+  it("a patient changes their details and password", async () => {
+    const settings = await import("@/app/patient/settings/actions");
+    const { getUser } = await import("@/server/auth");
+    await make("settings@x.test", "patient");
+    await as("settings@x.test");
+    const other = new Map(world.cookies);
+    await as("settings@x.test");
+    expect((await settings.saveProfile({}, form({ name: "New Name", phone: "+880 1812-345678" }))).done).toBe("Saved");
+    expect((await db().collection("user").findOne({ email: "settings@x.test" }))).toMatchObject({ name: "New Name", phone: "01812345678", role: "patient" });
+    const next = { password: "a different long one", again: "a different long one" };
+    expect((await settings.changePassword({}, form({ current: "wrong password here", ...next }))).errors?.current).toBeTruthy();
+    expect((await settings.changePassword({}, form({ current: PASSWORD, ...next }))).done).toBe("Changed");
+    // The other device is signed out.
+    world.cookies.clear();
+    for (const [k, v] of other) world.cookies.set(k, v);
+    expect(await getUser()).toBeNull();
+  }, 30_000);
+
+  it("a backup restores into an empty database, indexes and all, and never over a full one", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const { mkdtempSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const folder = mkdtempSync(`${tmpdir()}/careio-backup-`);
+    const run = (mode: string, database: string) =>
+      execFileSync("node", ["scripts/backup.mjs", mode, folder], { env: { ...process.env, MONGO_URI: uri, MONGO_DB: database }, stdio: "pipe" });
+    const restored = mongoose.connection.useDb("care-io-restore").db!;
+    try {
+      await restored.dropDatabase();
+      run("out", "care-io-test");
+      run("in", "care-io-restore");
+      for (const name of ["user", "appointments", "prescriptions", "payments"]) {
+        expect(await restored.collection(name).find().sort({ _id: 1 }).toArray()).toEqual(await db().collection(name).find().sort({ _id: 1 }).toArray());
+      }
+      expect((await restored.collection("appointments").indexes()).find((i) => i.unique)?.partialFilterExpression).toEqual({ active: true });
+      expect(() => run("in", "care-io-restore")).toThrow();
+    } finally {
+      await restored.dropDatabase();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

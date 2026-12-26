@@ -43,3 +43,10 @@ next-env.d.ts
 
 # approved designs and their pictures, kept on the owner's computer only
 /design/
+
+# database backups hold patients' details
+/backups/
+
+# playwright
+/test-results/
+/playwright-report/

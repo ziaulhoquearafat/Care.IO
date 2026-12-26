@@ -42,6 +42,8 @@ export default async function ApplyPage() {
   }
 
   if (application.status === "approved") return <Done />;
+  if (application.status === "suspended")
+    return <Page title="Your page is switched off." text={`Patients can’t see it or book you. Call the desk on ${clinic.phone}.`} />;
   if (application.status === "returned")
     return (
       <Page title="One paper needs another look." text="Everything else is fine. Send this one again and we’ll carry on.">

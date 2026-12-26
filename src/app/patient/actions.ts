@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { type FormState, memberForm, moveForm, readForm, refill } from "@/lib/validation";
+import { type FormState, memberForm, moveForm, readForm, refill , reviewForm } from "@/lib/validation";
 import * as visits from "@/server/appointments";
 import { requireRole } from "@/server/auth";
+import * as reviews from "@/server/reviews";
 
 const id = (form: FormData) => String(form.get("id"));
 
@@ -36,4 +37,11 @@ export async function removeMember(form: FormData) {
   await requireRole("patient");
   await visits.removeMember(id(form));
   revalidatePath("/patient/family");
+}
+
+export async function review(form: FormData) {
+  await requireRole("patient");
+  const read = reviewForm.safeParse(Object.fromEntries(form));
+  if (read.success) await reviews.writeReview(String(form.get("id")), read.data.stars, read.data.text);
+  revalidatePath("/", "layout");
 }

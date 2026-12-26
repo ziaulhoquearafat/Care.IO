@@ -64,6 +64,7 @@ export async function signIn(next: string | null, _: FormState, form: FormData):
       });
       role = (user as typeof user & { role: Role }).role;
     } catch (error) {
+      if (codeOf(error) === "ACCOUNT_BLOCKED") return { problem: { title: "This account is blocked", text: `Call the desk on ${clinic.phone}.` }, values };
       if (codeOf(error) === "EMAIL_NOT_VERIFIED") return { unconfirmed: email };
       if (codeOf(error) !== "INVALID_EMAIL_OR_PASSWORD") throw error;
       if (!tries.left) return { locked: true };

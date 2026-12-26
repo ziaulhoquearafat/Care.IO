@@ -13,7 +13,7 @@ vi.mock("@/server/models", () => {
   Object.assign(empty, { sort: () => empty, limit: () => empty, lean: async () => [] });
   const one = { sort: () => one, lean: async () => null };
   const model = { find: () => empty, findOne: () => one, aggregate: async () => [], countDocuments: async () => 0 };
-  return { models: async () => ({ Doctor: model, Specialty: model, Appointment: model, Family: model, Payment: model, Prescription: model }) };
+  return { models: async () => ({ Doctor: model, Specialty: model, Appointment: model, Family: model, Payment: model, Prescription: model, Review: model, Log: { ...model, create: async () => {} } }) };
 });
 
 const PASSWORD = "three words here";
@@ -55,6 +55,7 @@ describe("each role only gets its own side", () => {
       () => import("@/app/doctor/page"),
       () => import("@/app/doctor/week/page"),
       () => import("@/app/doctor/patients/page"),
+      () => import("@/app/doctor/earnings/page"),
       () => import("@/app/doctor/hours/page"),
       () => import("@/app/doctor/profile/page"),
     ],
@@ -62,7 +63,11 @@ describe("each role only gets its own side", () => {
       () => import("@/app/desk/page"), () => import("@/app/desk/new/page")],
     admin: [
       () => import("@/app/admin/layout"),
-      () => import("@/app/admin/[[...page]]/page"),
+      () => import("@/app/admin/[...page]/page"),
+      () => import("@/app/admin/page"),
+      () => import("@/app/admin/doctors/page"),
+      () => import("@/app/admin/reviews/page"),
+      () => import("@/app/admin/log/page"),
       () => import("@/app/admin/users/page"),
       () => import("@/app/admin/applications/page"),
       () => import("@/app/admin/specialties/page"),
@@ -108,6 +113,10 @@ describe("each role only gets its own side", () => {
       await refused(["admin"], [() => refunds.markRefunded(form({}))]);
       const writing = await import("@/app/doctor/visit/[id]/actions");
       await refused(["doctor"], [() => writing.signPrescription("x", {}, form({}))]);
+      const boss = await import("@/app/admin/actions");
+      await refused(["admin"], [() => boss.setDoctor(form({})), () => boss.setBlocked(form({})), () => boss.blockNow(form({})), () => boss.settleReview(form({}))]);
+      await refused(["doctor"], [async () => (await import("@/app/doctor/profile/actions")).flagReview(form({}))]);
+      await refused(["patient"], [async () => (await import("@/app/patient/actions")).review(form({}))]);
       if (role !== "doctor") {
         const hours = await import("@/app/doctor/hours/actions");
         const profile = await import("@/app/doctor/profile/actions");

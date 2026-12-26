@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { Stars } from "@/components/bars";
 import { PayBadge, StatusBadge } from "@/components/badges";
 import { Button } from "@/components/ui/button";
+import { Field, Select, Textarea } from "@/components/ui/field";
 import { Ask } from "@/components/visits";
 import { clockTime, dayLabel, dayOfMonth, shortDay, taka } from "@/lib/time";
 import type { Visit } from "@/server/appointments";
-import { cancelVisit } from "./actions";
+import { cancelVisit, review } from "./actions";
 
 export function cancelWarning(v: Visit) {
   if (v.pay !== "paid") return "The time goes back to other patients.";
@@ -17,7 +19,7 @@ export function CancelButton({ visit: v }: { visit: Visit }) {
   );
 }
 
-export function VisitList({ visits }: { visits: Visit[] }) {
+export function VisitList({ visits, reviewed }: { visits: Visit[]; reviewed?: Map<string, number> }) {
   return (
     <ul className="divide-y border-t">
       {visits.map((v) => (
@@ -32,9 +34,23 @@ export function VisitList({ visits }: { visits: Visit[] }) {
             <p className="mt-1.5 flex flex-wrap gap-1.5">
               {!v.upcoming && !v.holdUntil && <StatusBadge visit={v} />}
               <PayBadge visit={v} />
+              {reviewed?.has(v.id) && <Stars n={reviewed.get(v.id)!} />}
             </p>
             {v.cancelledBy && v.cancelledBy !== "patient" && <p className="mt-1 text-small text-muted-foreground">Cancelled by the {v.cancelledBy === "desk" ? "clinic" : "doctor"}{v.cancelReason && `: ${v.cancelReason}`}</p>}
           </div>
+          {reviewed && v.status === "completed" && !reviewed.has(v.id) && (
+            <Ask action={review} id={v.id} label="Review" about={`${v.doctor}, ${dayLabel(v.day)}`} title="How was the visit?" description={`${v.doctor}, ${dayLabel(v.day)}. Your first name shows next to the review, and it can’t be changed.`} confirm="Post it" tone="default">
+              <Field label="Stars">
+                <Select name="stars" defaultValue="" required>
+                  <option value="" disabled>Choose from 1 to 5</option>
+                  {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} {n === 1 ? "star" : "stars"}</option>)}
+                </Select>
+              </Field>
+              <Field label="In your words" optional hint="Please leave out names and health details.">
+                <Textarea name="text" maxLength={500} />
+              </Field>
+            </Ask>
+          )}
           {v.pay !== "unpaid" && (
             <Button asChild variant="outline" size="md"><Link href={`/patient/visits/${v.id}/receipt`} aria-label={`Receipt, ${v.name}, ${dayLabel(v.day)}`}>Receipt</Link></Button>
           )}

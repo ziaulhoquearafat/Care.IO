@@ -36,6 +36,8 @@ const schema = new Schema(
     moved: { type: Boolean, default: false },
     cancelledBy: { type: String, enum: ["patient", "doctor", "desk"] },
     cancelReason: String,
+    // When the evening-before email went out.
+    remindedAt: Date,
   },
   { timestamps: true },
 );

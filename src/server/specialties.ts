@@ -1,5 +1,6 @@
 import "server-only";
 import { requireRole } from "./auth";
+import { record } from "./log";
 import { models } from "./models";
 import { slugify } from "./slug";
 
@@ -30,7 +31,7 @@ export async function listSpecialties(): Promise<SpecialtyRow[]> {
 
 /** Adds one (empty id) or changes one. False when another already has the name. A new one starts hidden. */
 export async function saveSpecialty({ id, name, say }: { id: string; name: string; say: string }) {
-  await requireRole("admin");
+  const admin = await requireRole("admin");
   const { Specialty } = await models();
   try {
     // The slug stays as it was, so links to the specialty keep working.
@@ -43,13 +44,15 @@ export async function saveSpecialty({ id, name, say }: { id: string; name: strin
     if ((error as { code?: number }).code === 11000) return false;
     throw error;
   }
+  await record(admin, "site", `${id ? "Changed" : "Added"} the specialty ${name}`);
   return true;
 }
 
 export async function showSpecialty(id: string, on: boolean) {
-  await requireRole("admin");
+  const admin = await requireRole("admin");
   const { Specialty } = await models();
-  await Specialty.updateOne({ _id: id }, { on });
+  const row = await Specialty.findOneAndUpdate({ _id: id }, { on }).lean();
+  if (row) await record(admin, "site", `${on ? "Showed" : "Hid"} the specialty ${row.name}`);
 }
 
 /** Swaps it with its neighbour: -1 is up, 1 is down. */

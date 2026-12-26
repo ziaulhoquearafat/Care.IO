@@ -2,18 +2,21 @@ import "server-only";
 import { generateId } from "better-auth";
 import type { Role } from "@/components/dashboard/menus";
 import { getAuth, requireRole } from "./auth";
+import { record } from "./log";
 import { sendEmail } from "./email";
 
-export async function listUsers() {
+export async function listUsers(search = "") {
   await requireRole("admin");
   const { adapter } = await (await getAuth()).$context;
-  // shortcut: the newest 100 only, add search and pages with the rest of the Users screen in Phase 7.
-  const users = await adapter.findMany<{ id: string; name: string; email: string; role: string; emailVerified: boolean }>({
+  const words = search.trim().slice(0, 60);
+  // shortcut: the newest 100 that match the email, add pages past that.
+  const users = await adapter.findMany<{ id: string; name: string; email: string; role: string; emailVerified: boolean; blocked?: boolean }>({
     model: "user",
     limit: 100,
+    ...(words && { where: [{ field: "email", operator: "contains" as const, value: words.toLowerCase() }] }),
     sortBy: { field: "createdAt", direction: "desc" },
   });
-  return users.map(({ id, name, email, role, emailVerified }) => ({ id, name, email, role: role as Role, emailVerified }));
+  return users.map(({ id, name, email, role, emailVerified, blocked }) => ({ id, name, email, role: role as Role, emailVerified, blocked: !!blocked }));
 }
 
 /** Makes the account without a password and emails a link to set one. False when the email is already in use. */
@@ -46,5 +49,18 @@ export async function inviteStaff({ name, email, role }: { name: string; email: 
     await internalAdapter.deleteUser(user.id);
     throw error;
   }
+  await record(admin, "people", `Invited ${name}`, desk ? "Front desk" : "Admin");
   return true;
+}
+
+/** A blocked account is signed out everywhere and can't sign in. Nobody can block themselves. */
+export async function blockUser(id: string, blocked: boolean) {
+  const admin = await requireRole("admin");
+  if (id === admin.id) return;
+  const { internalAdapter } = await (await getAuth()).$context;
+  const user = await internalAdapter.findUserById(id);
+  if (!user) return;
+  await internalAdapter.updateUser(id, { blocked });
+  if (blocked) await internalAdapter.deleteUserSessions(id);
+  await record(admin, "people", `${blocked ? "Blocked" : "Unblocked"} ${user.name}`, user.email);
 }

@@ -388,4 +388,87 @@ describe.skipIf(!uri)("on a real database", () => {
       expect(JSON.stringify(await visits.deskDay(todayKey()))).not.toContain("Secret finding");
     }
   }, 30_000);
+
+  it("reviews, the audit log, reminders, blocking and switching a doctor off", async () => {
+    const reviews = await import("@/server/reviews");
+    const users = await import("@/server/users");
+    const doctors = await import("@/server/doctors");
+    const reports = await import("@/server/reports");
+    const { listLog } = await import("@/server/log");
+    const { publicDoctors } = await import("@/server/public");
+    const { sendReminders } = await import("@/server/reminders");
+    const { comingDays } = await import("@/lib/slots");
+    const { todayKey } = await import("@/lib/time");
+    const patient = String((await db().collection("user").findOne({ email: "patient@x.test" }))!._id);
+    const doctor = (await db().collection("doctors").findOne({ slug: "dr-farzana-rahman" }))!;
+    const visit = async (status: string, day: string) => String((await db().collection("appointments").insertOne({
+      doctorId: doctor._id, day, minute: 960, startAt: new Date(), serial: 3, patientUserId: patient, patientEmail: "patient@x.test",
+      patientName: "Rehana", phone: "01700000002", fee: 1000, status, active: false, pay: "unpaid", source: "online",
+    })).insertedId);
+
+    // One review per finished visit of your own.
+    await as("patient@x.test");
+    const done = await visit("completed", todayKey());
+    expect(await reviews.writeReview(await visit("confirmed", todayKey()), 5, "")).toBe(false);
+    await Promise.all([reviews.writeReview(done, 2, "Long wait"), reviews.writeReview(done, 5, "Again")]);
+    expect(await db().collection("reviews").countDocuments({})).toBe(1);
+    await as("stranger@x.test");
+    expect(await reviews.writeReview(await visit("completed", todayKey()), 1, "Not mine")).toBe(false);
+    const shown = await reviews.publicReviews("dr-farzana-rahman");
+    expect(shown.count).toBe(1);
+    expect(JSON.stringify(shown)).not.toContain(patient);
+
+    // A doctor can report; only an admin can hide.
+    await as("doc@x.test");
+    const [mine] = await reviews.doctorReviews();
+    await reviews.reportReview(mine.id, "Not about the visit");
+    await expect(reviews.judgeReview(mine.id, "Not about the visit")).rejects.toThrow("404");
+    await as("admin@x.test");
+    expect(await reviews.reportedReviews()).toBe(1);
+    await reviews.judgeReview(mine.id, "Not about the visit");
+    expect((await reviews.publicReviews("dr-farzana-rahman")).count).toBe(0);
+    expect((await listLog("site", "review"))[0].detail).toBe("Not about the visit");
+    expect((await reports.clinicReport()).today.seen).toBeGreaterThan(0);
+
+    // Tomorrow's visits are reminded once, however often the job runs, and a failed one is tried again.
+    const tomorrow = await visit("confirmed", comingDays(todayKey())[0]);
+    await db().collection("appointments").updateMany({ day: comingDays(todayKey())[0], _id: { $ne: new mongoose.Types.ObjectId(tomorrow) } }, { $set: { remindedAt: new Date() } });
+    const before = world.mail.length;
+    const runs = await Promise.all([sendReminders(), sendReminders()]);
+    expect(runs[0].sent + runs[1].sent).toBe(1);
+    expect(world.mail.length - before).toBe(1);
+    const { GET } = await import("@/app/api/cron/reminders/route");
+    expect((await GET(new Request("http://x/api/cron/reminders"))).status).toBe(401);
+    process.env.CRON_SECRET = "for-the-test";
+    expect((await GET(new Request("http://x", { headers: { authorization: "Bearer wrong" } }))).status).toBe(401);
+    expect(await (await GET(new Request("http://x", { headers: { authorization: "Bearer for-the-test" } }))).json()).toEqual({ sent: 0, failed: 0 });
+
+    // Switched off: gone from the site. Switched on: back.
+    const listed = async () => (await publicDoctors({ slug: "dr-farzana-rahman" })).length;
+    await db().collection("doctors").updateOne({ _id: doctor._id }, { $set: { schedule: [{ day: 6, from: 600, to: 720 }] } });
+    await doctors.switchDoctor(String(doctor._id), false);
+    expect(await listed()).toBe(0);
+    await doctors.switchDoctor(String(doctor._id), true);
+    expect(await listed()).toBe(1);
+
+    // Blocking signs them out at once and keeps them out. Nobody blocks themselves.
+    await as("patient@x.test");
+    const theirs = new Map(world.cookies);
+    await as("admin@x.test");
+    await users.blockUser(patient, true);
+    await users.blockUser(String((await db().collection("user").findOne({ email: "admin@x.test" }))!._id), true);
+    expect((await users.listUsers("patient@"))[0].blocked).toBe(true);
+    const { getUser } = await import("@/server/auth");
+    world.cookies.clear();
+    for (const [k, v] of theirs) world.cookies.set(k, v);
+    expect(await getUser()).toBeNull();
+    world.cookies.clear();
+    const refused = await (await lib()).auth.signIn(null, {}, form({ email: "patient@x.test", password: PASSWORD }));
+    expect(refused.problem?.title).toBe("This account is blocked");
+    await as("admin@x.test");
+    await users.blockUser(patient, false);
+    await as("patient@x.test");
+    expect(await getUser()).not.toBeNull();
+    expect((await db().collection("logs").find({}).toArray()).length).toBeGreaterThan(3);
+  }, 30_000);
 });

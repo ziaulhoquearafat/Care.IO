@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { StatusBadge } from "@/components/badges";
+import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Act, Ask } from "@/components/visits";
 import { clockTime } from "@/lib/time";
@@ -18,7 +20,12 @@ export function Patients({ visits }: { visits: Visit[] }) {
           </div>
           <StatusBadge visit={v} />
           <div className="flex gap-2">
-            {v.status === "checked_in" && <Act action={finish} id={v.id} aria-label={`Seen, ${v.name}`}>Seen</Act>}
+            {(v.status === "checked_in" || v.status === "completed") && (
+              <Button asChild size="md" variant={v.status === "checked_in" ? "default" : "outline"}>
+                <Link href={`/doctor/visit/${v.id}`} aria-label={`Prescription, ${v.name}`}>{v.status === "checked_in" ? "Write prescription" : "Prescription"}</Link>
+              </Button>
+            )}
+            {v.status === "checked_in" && <Act action={finish} id={v.id} variant="outline" aria-label={`Seen, ${v.name}`}>Seen</Act>}
             {(v.status === "confirmed" || v.status === "checked_in") && (
               <Ask action={cancel} id={v.id} label="Cancel" about={v.name} title={`Cancel ${v.name}’s visit?`} description="They get an email, and anything paid is returned." confirm="Cancel the visit">
                 <Field label="Why" hint="The patient reads this."><Input name="reason" maxLength={200} required /></Field>

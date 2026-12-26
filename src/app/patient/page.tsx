@@ -6,11 +6,13 @@ import { clinic } from "@/lib/clinic";
 import { clockTime, dayLabel, todayKey } from "@/lib/time";
 import { myVisits } from "@/server/appointments";
 import { requireRole } from "@/server/auth";
+import { myPrescriptions } from "@/server/prescriptions";
 import { CancelButton, VisitList } from "./list";
 
 export default async function PatientHome() {
   const user = await requireRole("patient");
   const [next, ...later] = (await myVisits()).filter((v) => v.upcoming || !!v.holdUntil || (v.status === "checked_in" && v.day === todayKey())).reverse();
+  const [latest] = await myPrescriptions();
   return (
     <>
       <DashboardHeader title={`Hello, ${user.name.split(" ")[0]}`} sub={dayLabel(todayKey())}>
@@ -59,6 +61,15 @@ export default async function PatientHome() {
             </Card>
           )}
         </div>
+      )}
+      {latest && (
+        <Card className="mt-4">
+          <CardHeader>
+            <CardTitle>Latest prescription</CardTitle>
+            <Button asChild variant="outline" size="md"><Link href="/patient/prescriptions">Open and print</Link></Button>
+          </CardHeader>
+          <CardContent className="wrap-anywhere text-muted-foreground">{latest.name}, from {latest.doctor.name}, {dayLabel(latest.day)}</CardContent>
+        </Card>
       )}
     </>
   );

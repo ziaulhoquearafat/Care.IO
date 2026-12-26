@@ -13,7 +13,7 @@ vi.mock("@/server/models", () => {
   Object.assign(empty, { sort: () => empty, limit: () => empty, lean: async () => [] });
   const one = { sort: () => one, lean: async () => null };
   const model = { find: () => empty, findOne: () => one, aggregate: async () => [], countDocuments: async () => 0 };
-  return { models: async () => ({ Doctor: model, Specialty: model, Appointment: model, Family: model, Payment: model }) };
+  return { models: async () => ({ Doctor: model, Specialty: model, Appointment: model, Family: model, Payment: model, Prescription: model }) };
 });
 
 const PASSWORD = "three words here";
@@ -47,12 +47,14 @@ beforeEach(() => {
 describe("each role only gets its own side", () => {
   const pages = {
     patient: [() => import("@/app/patient/layout"), () => import("@/app/patient/[...page]/page"),
-      () => import("@/app/patient/page"), () => import("@/app/patient/visits/page"), () => import("@/app/patient/family/page")],
+      () => import("@/app/patient/page"), () => import("@/app/patient/visits/page"), () => import("@/app/patient/family/page"),
+      () => import("@/app/patient/prescriptions/page")],
     doctor: [
       () => import("@/app/doctor/layout"),
       () => import("@/app/doctor/[...page]/page"),
       () => import("@/app/doctor/page"),
       () => import("@/app/doctor/week/page"),
+      () => import("@/app/doctor/patients/page"),
       () => import("@/app/doctor/hours/page"),
       () => import("@/app/doctor/profile/page"),
     ],
@@ -104,6 +106,8 @@ describe("each role only gets its own side", () => {
       await refused(["patient"], [() => paying.payOnline("x", form({})), () => paying.payAtDesk("x")]);
       const refunds = await import("@/app/admin/refunds/actions");
       await refused(["admin"], [() => refunds.markRefunded(form({}))]);
+      const writing = await import("@/app/doctor/visit/[id]/actions");
+      await refused(["doctor"], [() => writing.signPrescription("x", {}, form({}))]);
       if (role !== "doctor") {
         const hours = await import("@/app/doctor/hours/actions");
         const profile = await import("@/app/doctor/profile/actions");

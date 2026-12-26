@@ -5,6 +5,7 @@ import { useForm } from "@/components/use-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Input, Select, Switch } from "@/components/ui/field";
+import { Notice } from "@/components/ui/notice";
 import { clockTime, dayLabel, dayNames, times, week } from "@/lib/time";
 import { addTimeOff, removeTimeOff, saveWeek } from "./actions";
 
@@ -77,7 +78,13 @@ export function TimeOff({ rows, today }: { rows: { id: string; from: string; to:
         <form {...form} className="grid gap-3">
           <Field label="First day" error={state.errors?.from}><Input type="date" name="from" min={today} /></Field>
           <Field label="Last day" error={state.errors?.to}><Input type="date" name="to" min={today} /></Field>
-          <Button type="submit" variant="outline" size="md" busy={busy} className="justify-self-start">Add time off</Button>
+          {state.problem && (
+            <>
+              <input type="hidden" name="confirm" value={state.values?.confirm ?? ""} />
+              <Notice tone="wait" title={state.problem.title}>{state.problem.text}</Notice>
+            </>
+          )}
+          <Button type="submit" variant={state.problem ? "danger" : "outline"} size="md" busy={busy} className="justify-self-start">{state.problem ? "Cancel them and add time off" : "Add time off"}</Button>
         </form>
       </CardContent>
     </Card>

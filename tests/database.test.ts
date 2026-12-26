@@ -177,4 +177,69 @@ describe.skipIf(!uri)("on a real database", () => {
     const slugs = await db().collection("doctors").distinct("slug");
     expect(new Set(slugs).size).toBe(2);
   });
+
+  it("booking: twenty at once get one time, and money and time rules hold", async () => {
+    const visits = await import("@/server/appointments");
+    const { publicDoctors } = await import("@/server/public");
+    const { comingDays } = await import("@/lib/slots");
+    const { todayKey } = await import("@/lib/time");
+    const days = comingDays(todayKey());
+    await db().collection("doctors").updateOne(
+      { slug: "dr-farzana-rahman" },
+      { $set: { schedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, from: 600, to: 720 })), timeOff: [], fee: 1000 } },
+    );
+    await db().collection("limits").deleteMany({});
+    await make("patient@x.test", "patient");
+    await as("patient@x.test");
+    const ask = { who: "me", name: "", age: "", relation: "", phone: "", why: "Fever" };
+    const slug = "dr-farzana-rahman";
+
+    const results = await Promise.all(Array.from({ length: 20 }, () => visits.book(slug, { ...ask, day: days[1], minute: 600 })));
+    expect(results.filter((r) => "id" in r)).toHaveLength(1);
+    expect(results.filter((r) => "taken" in r)).toHaveLength(19);
+    const { id } = results.find((r) => "id" in r) as { id: string };
+    const free = async () => (await publicDoctors({ slug }))[0].days[1].times;
+    expect(await free()).not.toContain(600);
+    await db().collection("limits").deleteMany({}); // the hourly limit on bookings is used up
+    expect(await visits.book(slug, { ...ask, day: days[1], minute: 610 })).toEqual({ taken: true }); // not a time they sit
+
+    // Someone else sees nothing of it.
+    await make("stranger@x.test", "patient");
+    await as("stranger@x.test");
+    expect(await visits.myVisit(id)).toBeNull();
+    expect(await visits.cancelMine(id)).toBe(false);
+    expect(await visits.moveMine(id, days[2], 600)).toBe("no");
+    await expect(visits.deskDay(days[1])).rejects.toThrow("404");
+
+    await as("patient@x.test");
+    expect(await visits.moveMine(id, days[2], 620)).toBe("moved");
+    expect(await free()).toContain(600);
+    expect(await visits.moveMine(id, days[3], 600)).toBe("no"); // only once
+    expect((await visits.myVisit(id))!.serial).toBe(2);
+    expect(await visits.cancelMine(id)).toBe(true);
+    expect((await visits.myVisit(id))!.status).toBe("cancelled");
+
+    // Paid at the desk, then cancelled by the clinic: the money is owed back.
+    await make("desk@x.test", "desk");
+    await as("desk@x.test");
+    const walkIn = { doctor: slug, day: days[2], minute: 620, name: "Abdul Karim", phone: "01800000000", age: 60, payNow: "cash" as const };
+    expect(await visits.deskBook(walkIn)).toEqual({ serial: 2 }); // the cancelled time is free again
+    expect(await visits.deskBook(walkIn)).toEqual({ taken: true });
+    const paid = (await visits.deskDay(days[2])).visits.find((v) => v.status === "confirmed")!;
+    expect(paid.why).toBe(""); // the desk never reads why someone is coming
+    expect((await visits.deskDay(days[2])).cash).toBe(1000);
+    await visits.deskCancel(paid.id);
+    expect((await visits.deskDay(days[2])).visits.find((v) => v.id === paid.id)!.pay).toBe("refund_pending");
+
+    // Seen at the full fee, so the next visit within 14 days is half.
+    await db().collection("appointments").insertOne({ ...(await db().collection("appointments").findOne({ patientName: "Abdul Karim" }))!, _id: new mongoose.Types.ObjectId(), day: todayKey(), startAt: new Date(), status: "completed", halfFrom: null, active: false });
+    expect(await visits.deskBook({ ...walkIn, minute: 640, payNow: "later" as never })).toEqual({ serial: 3 });
+    expect((await visits.deskDay(days[2])).visits.find((v) => v.minute === 640)!.fee).toBe(500);
+
+    // A break cancels what was booked in it.
+    await as("doc@x.test");
+    expect(await visits.bookedDuring(days[2], days[2])).toBe(1);
+    await visits.cancelDuring(days[2], days[2]);
+    expect(await visits.bookedDuring(days[2], days[2])).toBe(0);
+  }, 30_000);
 });

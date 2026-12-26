@@ -1,6 +1,6 @@
 import mongoose, { type InferSchemaType, Schema } from "mongoose";
 
-export const visitStatuses = ["confirmed", "checked_in", "completed", "cancelled", "no_show"] as const;
+export const visitStatuses = ["pending_payment", "confirmed", "checked_in", "completed", "cancelled", "no_show", "expired"] as const;
 export type VisitStatus = (typeof visitStatuses)[number];
 export const payStatuses = ["unpaid", "paid", "refund_pending", "refunded"] as const;
 
@@ -23,10 +23,13 @@ const schema = new Schema(
     fee: { type: Number, required: true },
     halfFrom: String,
     status: { type: String, enum: visitStatuses, required: true },
-    // True while the time is taken. Only cancelling frees it.
+    // True while the time is taken. Cancelling, or a hold running out, frees it.
     active: { type: Boolean, required: true },
     pay: { type: String, enum: payStatuses, required: true },
-    method: { type: String, enum: ["cash", "card"] },
+    method: { type: String, enum: ["cash", "card", "sslcommerz", "stripe"] },
+    // While paying online: the time is kept until then.
+    holdUntil: Date,
+    paidTran: String,
     paidAt: Date,
     takenBy: String,
     source: { type: String, enum: ["online", "desk"], required: true },

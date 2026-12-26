@@ -33,7 +33,7 @@ export async function publicDoctors(filter: { slug?: string } = {}, { today = fa
     // shortcut: every doctor is read and then filtered in memory, move the filters into the query past a few hundred.
     Doctor.find({ ...filter, status: "approved", "schedule.0": { $exists: true } }).sort({ name: 1 }).lean<(DoctorDoc & { _id: unknown })[]>(),
     Specialty.find().lean(),
-    Appointment.find({ active: true, day: { $in: days } }, "doctorId day minute").lean(),
+    Appointment.find({ active: true, day: { $in: days }, $nor: [{ status: "pending_payment", holdUntil: { $lt: new Date() } }] }, "doctorId day minute").lean(),
   ]);
   const taken = new Set(booked.map((a) => `${a.doctorId} ${a.day} ${a.minute}`));
   return rows.flatMap((d) => {

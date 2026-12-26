@@ -118,6 +118,7 @@ export const bookForm = z
     relation: z.string().trim().max(30, "Use 30 characters or fewer."),
     phone: optionalPhone,
     why: z.string().trim().max(500, "Use 500 characters or fewer."),
+    pay: z.enum(["desk", "sslcommerz", "stripe"], "Choose how to pay.").default("desk"),
   })
   .superRefine((f, ctx) => {
     if (f.who !== "new") return;

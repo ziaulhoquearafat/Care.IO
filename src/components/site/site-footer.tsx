@@ -26,7 +26,7 @@ export function SiteFooter() {
           </nav>
         ))}
         <p className="col-span-full border-t border-navy-line pt-[22px] text-ui">
-          This site is still being built. Some photos are stock photos.
+          Some photos are stock photos.
         </p>
       </div>
     </footer>

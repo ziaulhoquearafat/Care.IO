@@ -54,7 +54,7 @@ export async function Day({ base, search }: { base: string; search: Record<strin
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {v.status === "confirmed" && day === today && <Act action={checkIn} id={v.id} aria-label={`Check in ${about}`}>Check in</Act>}
-                      {v.pay === "unpaid" && v.status !== "cancelled" && v.status !== "no_show" && (
+                      {v.pay === "unpaid" && (live || v.status === "completed") && (
                         <>
                           <Act action={takePayment} id={v.id} method="cash" variant="outline" aria-label={`Took ${taka(v.fee)} cash from ${about}`}>Took cash</Act>
                           <Act action={takePayment} id={v.id} method="card" variant="outline" aria-label={`Took ${taka(v.fee)} by card from ${about}`}>Took card</Act>

@@ -19,6 +19,7 @@ export async function bookVisit(slug: string, _: FormState, form: FormData): Pro
     return { problem: { title: "Something broke on our side", text: `Nothing was booked. Try again, or call the desk on ${clinic.phone}.` }, values: refill(form) };
   }
   if ("id" in result) redirect(`/book/ticket/${result.id}`);
+  if ("url" in result) redirect(result.url);
   // Drawn again with fresh times, the page shows that this one is gone.
   if ("taken" in result) {
     revalidatePath(`/book/${slug}`);

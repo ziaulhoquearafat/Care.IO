@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Visits" };
 export default async function VisitsPage() {
   await requireRole("patient");
   const all = await myVisits();
-  const coming = (v: (typeof all)[number]) => v.upcoming || (v.status === "checked_in" && v.day === todayKey());
+  const coming = (v: (typeof all)[number]) => v.upcoming || !!v.holdUntil || (v.status === "checked_in" && v.day === todayKey());
   const groups = [
     ["Coming up", all.filter(coming).reverse(), "Nothing booked."],
     ["Before", all.filter((v) => !coming(v)), "Your past visits will show here."],

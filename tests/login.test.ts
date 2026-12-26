@@ -13,7 +13,7 @@ vi.mock("@/server/models", () => {
   Object.assign(empty, { sort: () => empty, limit: () => empty, lean: async () => [] });
   const one = { sort: () => one, lean: async () => null };
   const model = { find: () => empty, findOne: () => one, aggregate: async () => [], countDocuments: async () => 0 };
-  return { models: async () => ({ Doctor: model, Specialty: model, Appointment: model, Family: model }) };
+  return { models: async () => ({ Doctor: model, Specialty: model, Appointment: model, Family: model, Payment: model }) };
 });
 
 const PASSWORD = "three words here";
@@ -65,6 +65,8 @@ describe("each role only gets its own side", () => {
       () => import("@/app/admin/applications/page"),
       () => import("@/app/admin/specialties/page"),
       () => import("@/app/admin/visits/page"),
+      () => import("@/app/admin/payments/page"),
+      () => import("@/app/admin/refunds/page"),
     ],
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a layout and a page take different props
@@ -98,6 +100,10 @@ describe("each role only gets its own side", () => {
       await refused(["desk", "admin"], [() => desk.checkIn(form({})), () => desk.noShow(form({})), () => desk.takePayment(form({})), () => desk.cancel(form({})), () => desk.book({}, form({}))]);
       const doctor = await import("@/app/doctor/actions");
       await refused(["doctor"], [() => doctor.finish(form({})), () => doctor.cancel(form({}))]);
+      const paying = await import("@/app/(public)/book/pay/actions");
+      await refused(["patient"], [() => paying.payOnline("x", form({})), () => paying.payAtDesk("x")]);
+      const refunds = await import("@/app/admin/refunds/actions");
+      await refused(["admin"], [() => refunds.markRefunded(form({}))]);
       if (role !== "doctor") {
         const hours = await import("@/app/doctor/hours/actions");
         const profile = await import("@/app/doctor/profile/actions");

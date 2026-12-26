@@ -30,11 +30,20 @@ export function VisitList({ visits }: { visits: Visit[] }) {
             <b className="block font-semibold">{v.doctor}</b>
             <p className="wrap-anywhere text-muted-foreground"><span className="sr-only">{dayLabel(v.day)}, </span>{v.name}, {clockTime(v.minute)}, serial {v.serial}</p>
             <p className="mt-1.5 flex flex-wrap gap-1.5">
-              {!v.upcoming && <StatusBadge visit={v} />}
+              {!v.upcoming && !v.holdUntil && <StatusBadge visit={v} />}
               <PayBadge visit={v} />
             </p>
             {v.cancelledBy && v.cancelledBy !== "patient" && <p className="mt-1 text-small text-muted-foreground">Cancelled by the {v.cancelledBy === "desk" ? "clinic" : "doctor"}{v.cancelReason && `: ${v.cancelReason}`}</p>}
           </div>
+          {v.pay !== "unpaid" && (
+            <Button asChild variant="outline" size="md"><Link href={`/patient/visits/${v.id}/receipt`} aria-label={`Receipt, ${v.name}, ${dayLabel(v.day)}`}>Receipt</Link></Button>
+          )}
+          {v.holdUntil && (
+            <div className="flex gap-2">
+              <Button asChild variant="sky" size="md"><Link href={`/book/pay/${v.id}`}>Pay now</Link></Button>
+              <CancelButton visit={v} />
+            </div>
+          )}
           {v.upcoming && (
             <div className="flex gap-2">
               {v.canMove && (

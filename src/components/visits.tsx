@@ -36,7 +36,7 @@ export function Ask({ action, id, label, title, description, confirm, about, chi
           <input type="hidden" name="id" value={id} />
           {children}
           <DialogActions>
-            <DialogClose asChild><Button variant="outline" size="md">Keep it</Button></DialogClose>
+            <DialogClose asChild><Button variant="outline" size="md">Not now</Button></DialogClose>
             <Send variant="danger">{confirm}</Send>
           </DialogActions>
         </form>

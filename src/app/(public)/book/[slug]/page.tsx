@@ -5,8 +5,9 @@ import { connection } from "next/server";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { clockTime, dayLabel, taka } from "@/lib/time";
-import { bookingPeople } from "@/server/appointments";
+import { bookingPeople, myHold } from "@/server/appointments";
 import { getUser } from "@/server/auth";
+import { gateways } from "@/server/payments";
 import { publicDoctors } from "@/server/public";
 import { BookForm } from "./form";
 
@@ -23,6 +24,9 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   if (!picked || !Number.isInteger(minute)) redirect(`/doctors/${slug}#book`);
   const free = picked.times.includes(minute);
   const user = await getUser();
+  // Their own unpaid hold is why the time looks taken.
+  const held = !free && user?.role === "patient" ? await myHold(slug, picked.key, minute) : null;
+  if (held) redirect(`/book/pay/${held}`);
   const people = free && user?.role === "patient" ? await bookingPeople(slug, picked.key) : null;
   // Times closest to the lost one, then the first of the other days.
   const near = [
@@ -65,7 +69,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
           <>
             <h1 className="text-display-sm">Who is this visit for?</h1>
             <p className="mt-3 text-lead text-muted-foreground">The desk will call this name.</p>
-            <BookForm slug={slug} day={picked.key} minute={minute} doctor={d.name} fee={d.fee} people={people} />
+            <BookForm slug={slug} day={picked.key} minute={minute} doctor={d.name} fee={d.fee} people={people} online={gateways()} />
           </>
         )}
       </div>

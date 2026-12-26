@@ -5,6 +5,7 @@ import type { AppointmentDoc } from "@/models/appointment";
 import type { PaymentDoc } from "@/models/payment";
 import { dayLabel, taka } from "@/lib/time";
 import { requireRole } from "./auth";
+import { record } from "./log";
 import { siteUrl } from "./email";
 import { models } from "./models";
 import { tell, when } from "./visit-email";
@@ -241,6 +242,7 @@ export async function markRefunded(id: string) {
     { pay: "refunded" },
   ).lean<Row>();
   const patient = visit ?? (await Appointment.findById(row.appointmentId).lean<Row>());
+  await record(user, "money", `Marked ${taka(row.amount / 100)} as returned to ${patient?.patientName ?? "a patient"}`, row.reference ?? row.tranId);
   tell(patient?.patientEmail, "Your money was returned", "Your money was returned", `We sent ${taka(row.amount / 100)} back, the way you paid it. A bank can take a few days to show it.`);
 }
 

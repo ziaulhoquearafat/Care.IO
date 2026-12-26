@@ -3,11 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
+import { Stars } from "@/components/bars";
 import { DoctorCard, grid } from "@/components/doctors/card";
 import { Motion } from "@/components/motion";
 import { nextFree } from "@/lib/find";
 import { clockTime, dayLabel, dayNames, taka, week } from "@/lib/time";
 import { publicDoctors } from "@/server/public";
+import { publicReviews } from "@/server/reviews";
 import { Book } from "./book";
 
 const find = cache(async (slug: string) => (await publicDoctors({ slug }))[0]);
@@ -23,6 +25,7 @@ export default async function DoctorPage({ params, searchParams }: PageProps<"/d
   await connection();
   const d = await find((await params).slug);
   if (!d) notFound();
+  const reviews = await publicReviews(d.slug);
   const { day, time } = await searchParams;
   const others = (await publicDoctors()).filter((x) => x.slug !== d.slug && nextFree(x));
   const near = [...others.filter((x) => x.specialty.slug === d.specialty.slug), ...others.filter((x) => x.specialty.slug !== d.specialty.slug)].slice(0, 4);
@@ -113,8 +116,23 @@ export default async function DoctorPage({ params, searchParams }: PageProps<"/d
 
       <section className="bg-muted py-20">
         <div className="wrap">
-          <h2 data-reveal className="text-display-sm">No reviews yet</h2>
-          <p data-reveal className="mt-4 max-w-[52ch] text-lead text-muted-foreground">This clinic is new. Only people who have come for a visit will be able to write one.</p>
+          <h2 data-reveal className="text-display-sm">
+            {!reviews.count ? "No reviews yet" : `${reviews.average.toFixed(1)} out of 5, from ${reviews.count} ${reviews.count === 1 ? "visit" : "visits"}`}
+          </h2>
+          <p data-reveal className="mt-4 max-w-[52ch] text-lead text-muted-foreground">
+            {reviews.count ? "Written by people who came for a visit." : "Only people who have come for a visit can write one."}
+          </p>
+          {!!reviews.count && (
+            <ul className="mt-10 grid gap-x-16 md:grid-cols-2">
+              {reviews.latest.map((r) => (
+                <li key={r.id} data-reveal className="border-t py-5">
+                  <Stars n={r.stars} />
+                  {r.text && <p className="mt-2 text-lead whitespace-pre-line wrap-anywhere">{r.text}</p>}
+                  <p className="mt-2 text-muted-foreground">{r.name}, {dayLabel(r.day)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 

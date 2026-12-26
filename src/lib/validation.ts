@@ -173,3 +173,8 @@ export const rxForm = z
   .refine((r) => r.meds.every((m) => [m.morning, m.noon, m.night].some((d) => d !== "0")), "One medicine has no dose. Set morning, noon or night.");
 
 export type Rx = z.infer<typeof rxForm>;
+
+export const reviewForm = z.object({
+  stars: z.coerce.number().int().min(1).max(5),
+  text: z.string().trim().max(500).default(""),
+});

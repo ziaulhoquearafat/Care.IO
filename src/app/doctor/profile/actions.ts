@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { type FormState, profileForm, readForm } from "@/lib/validation";
 import { requireRole } from "@/server/auth";
+import * as reviews from "@/server/reviews";
 import * as doctors from "@/server/doctors";
 
 const here = "/doctor/profile";
@@ -20,4 +21,10 @@ export async function changePhoto(upload: string) {
   const ok = await doctors.savePhoto(String(upload));
   revalidatePath(here);
   return ok;
+}
+
+export async function flagReview(form: FormData) {
+  await requireRole("doctor");
+  await reviews.reportReview(String(form.get("id")), String(form.get("why")));
+  revalidatePath("/doctor/profile");
 }

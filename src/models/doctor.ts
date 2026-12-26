@@ -1,6 +1,6 @@
 import mongoose, { type InferSchemaType, Schema } from "mongoose";
 
-export const statuses = ["checking", "returned", "meeting", "declined", "approved"] as const;
+export const statuses = ["checking", "returned", "meeting", "declined", "approved", "suspended"] as const;
 export type Status = (typeof statuses)[number];
 
 const paper = new Schema(

@@ -5,6 +5,7 @@ import type { DoctorDoc } from "@/models/doctor";
 import { comingDays, halfFrom, inTime, serialOf, slotsFor, startOf, VISIT } from "@/lib/slots";
 import { dayLabel, taka, todayKey } from "@/lib/time";
 import { requireRole } from "./auth";
+import { record } from "./log";
 import { hit } from "./database";
 import { models } from "./models";
 import { type Gateway, gateways, recordDeskPayment, startPayment } from "./payments";
@@ -250,7 +251,7 @@ export async function myVisit(id: string) {
 }
 
 /** Paid money goes back, unless the patient cancels late. */
-async function cancel(filter: Record<string, unknown>, by: "patient" | "doctor" | "desk", reason: string) {
+async function cancel(filter: Record<string, unknown>, by: "patient" | "doctor" | "desk", reason: string, staff?: { id: string; name: string }) {
   const { Appointment, Payment } = await models();
   const row = await Appointment.findOne({ ...filter, status: { $in: ["pending_payment", "confirmed", "checked_in"] } }).lean<Row>();
   if (!row) return null;
@@ -261,6 +262,7 @@ async function cancel(filter: Record<string, unknown>, by: "patient" | "doctor" 
     { returnDocument: "after" },
   ).lean<Row>();
   if (done && refund) await Payment.updateMany({ appointmentId: done._id, status: "paid" }, { status: "refund_pending", reason: `Cancelled by the ${by}` });
+  if (done && staff) await record(staff, "visits", `Cancelled ${done.patientName}’s visit`, `${when(done.day, done.minute)}${reason ? `: ${reason}` : ""}${refund ? ". Fee to be returned" : ""}`);
   if (done && by !== "patient")
     tell(done.patientEmail, "Your visit was cancelled", "Your visit was cancelled",
       `We’re sorry. ${when(done.day, done.minute)} is cancelled${reason ? `: ${reason}` : ""}.${refund ? " What you paid will be returned." : ""} Please book another time.`);
@@ -283,7 +285,7 @@ export async function moveMine(id: string, day: string, minute: number): Promise
   const slot = d && (await openSlot({ slug: d.slug }, day, minute, comingDays(todayKey())));
   if (!slot) return "taken";
   try {
-    const done = await Appointment.updateOne({ _id: id, status: "confirmed", moved: false }, { $set: { day, minute, startAt: slot.startAt, serial: slot.serial, moved: true } });
+    const done = await Appointment.updateOne({ _id: id, status: "confirmed", moved: false }, { $set: { day, minute, startAt: slot.startAt, serial: slot.serial, moved: true }, $unset: { remindedAt: 1 } });
     if (!done.modifiedCount) return "no";
   } catch (error) {
     if (duplicate(error)) return "taken";
@@ -326,12 +328,14 @@ export async function takePayment(id: string, method: "cash" | "card") {
     { _id: id, pay: "unpaid", status: { $in: ["confirmed", "checked_in", "completed"] } },
     { pay: "paid", method, paidAt: new Date(), takenBy: user.id },
   ).lean<Row>();
-  if (row) await recordDeskPayment(row._id, method, row.fee);
+  if (!row) return;
+  await recordDeskPayment(row._id, method, row.fee);
+  await record(user, "money", `Took ${taka(row.fee)} by ${method}`, row.patientName);
 }
 
 export async function deskCancel(id: string) {
-  await requireRole("desk", "admin");
-  if (isId(id)) await cancel({ _id: id }, "desk", "");
+  const user = await requireRole("desk", "admin");
+  if (isId(id)) await cancel({ _id: id }, "desk", "", user);
 }
 
 type DeskBooking = { doctor: string; day: string; minute: number; name: string; phone: string; age: number; payNow: "cash" | "card" | "later"; here?: "on" };
@@ -355,7 +359,10 @@ export async function deskBook(data: DeskBooking): Promise<{ serial: number } | 
       source: "desk",
       ...(data.payNow === "later" ? { pay: "unpaid" } : { pay: "paid", method: data.payNow, paidAt: new Date(), takenBy: user.id }),
     });
-    if (data.payNow !== "later") await recordDeskPayment(made._id, data.payNow, made.fee);
+    if (data.payNow !== "later") {
+      await recordDeskPayment(made._id, data.payNow, made.fee);
+      await record(user, "money", `Took ${taka(made.fee)} by ${data.payNow}`, data.name);
+    }
   } catch (error) {
     if (duplicate(error)) return { taken: true };
     throw error;
@@ -368,7 +375,8 @@ export async function deskBook(data: DeskBooking): Promise<{ serial: number } | 
 async function mine() {
   const user = await requireRole("doctor");
   const { Doctor } = await models();
-  return Doctor.findOne({ userId: user.id, status: "approved" }, "_id").lean<Doc>();
+  const d = await Doctor.findOne({ userId: user.id, status: "approved" }, "_id").lean<Doc>();
+  return d && { _id: d._id, by: { id: user.id, name: user.name } };
 }
 
 /** Today's list and the week after it, or null for a doctor without a practice. */
@@ -389,7 +397,7 @@ export async function finishVisit(id: string) {
 
 export async function doctorCancel(id: string, reason: string) {
   const d = await mine();
-  if (d && isId(id)) await cancel({ _id: id, doctorId: d._id }, "doctor", reason);
+  if (d && isId(id)) await cancel({ _id: id, doctorId: d._id }, "doctor", reason, d.by);
 }
 
 const during = (doctorId: Types.ObjectId, from: string, to: string) => ({ doctorId, status: { $in: ["confirmed" as const, "pending_payment" as const] }, day: { $gte: from, $lte: to }, startAt: { $gt: new Date() } });
@@ -406,5 +414,5 @@ export async function cancelDuring(from: string, to: string) {
   if (!d) return;
   const { Appointment } = await models();
   const rows = await Appointment.find(during(d._id, from, to), "_id").lean<Row[]>();
-  for (const row of rows) await cancel({ _id: row._id, doctorId: d._id }, "doctor", "the doctor is away that day");
+  for (const row of rows) await cancel({ _id: row._id, doctorId: d._id }, "doctor", "the doctor is away that day", d.by);
 }

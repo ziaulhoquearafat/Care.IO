@@ -24,8 +24,8 @@ export function Act({ action, id, method, children, ...props }: { action: Action
 }
 
 /** For what can't be taken back: asks first, says what will happen. */
-export function Ask({ action, id, label, title, description, confirm, about, children }: {
-  action: Action; id: string; label: string; title: string; description: string; confirm: string; about: string; children?: React.ReactNode;
+export function Ask({ action, id, label, title, description, confirm, about, tone = "danger", children }: {
+  action: Action; id: string; label: string; title: string; description: string; confirm: string; about: string; tone?: "danger" | "default"; children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -37,7 +37,7 @@ export function Ask({ action, id, label, title, description, confirm, about, chi
           {children}
           <DialogActions>
             <DialogClose asChild><Button variant="outline" size="md">Not now</Button></DialogClose>
-            <Send variant="danger">{confirm}</Send>
+            <Send variant={tone}>{confirm}</Send>
           </DialogActions>
         </form>
       </DialogContent>

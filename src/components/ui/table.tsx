@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 /** On a small screen the table scrolls inside its own box, never the page. `label` names it for screen readers. */
 function Table({ label, className, ...props }: React.ComponentProps<"table"> & { label: string }) {
   return (
-    <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto focus-visible:-outline-offset-3">
+    <div role="region" aria-label={label} tabIndex={0} className="relative overflow-x-auto focus-visible:-outline-offset-3">
       <table className={cn("w-full border-collapse text-ui tabular-nums", className)} {...props} />
     </div>
   )

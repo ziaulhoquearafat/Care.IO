@@ -3,6 +3,7 @@ import { after } from "next/server";
 import type { DoctorDoc } from "@/models/doctor";
 import { meetingTime, todayKey } from "@/lib/time";
 import { getAuth, requireRole } from "./auth";
+import { record } from "./log";
 import { checkUpload, type PaperKind, paperKinds, photoUrl, privateLink, uploadTicket } from "./cloudinary";
 import { hit } from "./database";
 import { sendEmail } from "./email";
@@ -178,6 +179,7 @@ export async function decline(id: string, reason: string, note: string) {
     { status: again ? "returned" : "declined", reason, note, decidedBy: admin.id, decidedAt: new Date() },
   ).lean<Doctor>();
   if (!doctor) return false;
+  await record(admin, "people", `${again ? "Asked for a certificate again from" : "Declined"} ${doctor.name}`, reason);
   tell(doctor, {
     subject: again ? "One paper needs another look" : "About your application",
     preview: reason,
@@ -197,6 +199,7 @@ export async function approve(id: string) {
   // Role first: if the second write fails, Approve can simply be pressed again.
   await (await (await getAuth()).$context).internalAdapter.updateUser(doctor.userId, { role: "doctor", name: doctor.name });
   await Doctor.updateOne({ _id: id }, { status: "approved", decidedBy: admin.id, decidedAt: new Date() });
+  await record(admin, "people", `Approved ${doctor.name}`, `BMDC ${doctor.bmdcNo}`);
   tell(doctor, {
     subject: "Welcome to the clinic, doctor",
     preview: "Set your hours so patients can book.",
@@ -205,6 +208,37 @@ export async function approve(id: string) {
     button: { label: "Set your hours", path: "/doctor/hours" },
   });
   return true;
+}
+
+/** Everyone whose page is, or was, on the site. */
+export async function listDoctors() {
+  await requireRole("admin");
+  const { Doctor, Specialty } = await models();
+  const [rows, specialties] = await Promise.all([
+    Doctor.find({ status: { $in: ["approved", "suspended"] } }).sort({ name: 1 }).lean<Doctor[]>(),
+    Specialty.find().lean(),
+  ]);
+  return rows.map((d) => ({
+    id: String(d._id),
+    name: d.name,
+    slug: d.slug,
+    bmdcNo: d.bmdcNo,
+    phone: d.phone,
+    fee: d.fee,
+    specialty: specialties.find((s) => String(s._id) === String(d.specialtyId))?.name ?? "",
+    photo: photoUrl(d.photo),
+    hasHours: !!d.schedule?.length,
+    on: d.status === "approved",
+  }));
+}
+
+/** Off: no page, no new bookings. Visits already booked stay, for the desk to sort out. History is never deleted. */
+export async function switchDoctor(id: string, on: boolean) {
+  const admin = await requireRole("admin");
+  if (!/^[a-f\d]{24}$/.test(id)) return;
+  const { Doctor } = await models();
+  const doctor = await Doctor.findOneAndUpdate({ _id: id, status: on ? "suspended" : "approved" }, { status: on ? "approved" : "suspended" }).lean<Doctor>();
+  if (doctor) await record(admin, "people", `Switched ${doctor.name}’s page ${on ? "on" : "off"}`);
 }
 
 export async function waitingApplications() {

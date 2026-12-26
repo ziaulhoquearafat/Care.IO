@@ -1,5 +1,6 @@
 import "server-only";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { getSessionCookie } from "better-auth/cookies";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
@@ -30,6 +31,18 @@ async function build() {
         // input: false means no form can set it, whatever someone sends.
         role: { type: "string", required: true, defaultValue: "patient", input: false },
         phone: { type: "string", required: false },
+        blocked: { type: "boolean", required: false, input: false },
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // Checked after the password, so only its owner ever learns an account is blocked.
+          before: async (session) => {
+            const user = (await (await auth.$context).internalAdapter.findUserById(session.userId)) as { blocked?: boolean } | null;
+            if (user?.blocked) throw new APIError("FORBIDDEN", { code: "ACCOUNT_BLOCKED", message: "Account blocked" });
+          },
+        },
       },
     },
     emailAndPassword: {

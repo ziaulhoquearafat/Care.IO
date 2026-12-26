@@ -143,6 +143,16 @@ describe.skipIf(!uri)("on a real database", () => {
     const mine = (await doctors.myPractice())!;
     expect(mine).toMatchObject({ fee: 1200, bio: "Evenings.", schedule: [{ day: 6, from: 600, to: 780 }] });
     expect(mine.timeOff).toMatchObject([{ from: "2099-01-01" }]); // past breaks aren't listed
+    // Anyone can see the page, and only what's meant to be seen.
+    world.cookies.clear();
+    const { publicDoctors, publicSpecialties } = await import("@/server/public");
+    const [page] = await publicDoctors();
+    expect(page).toMatchObject({ slug: "dr-farzana-rahman", fee: 1200, bmdcNo: "A-12345" });
+    expect(page.days.flatMap((d) => d.times).length).toBeGreaterThan(0);
+    for (const secret of ["doc@x.test", "01712345678", "/cert", "degreeCert", "userId"]) expect(JSON.stringify(page)).not.toContain(secret);
+    expect(await publicSpecialties()).toEqual([]); // neither is switched on yet
+    await as("doc@x.test");
+
     await doctors.removeTimeOff(mine.timeOff[0].id);
     expect((await doctors.myPractice())!.timeOff).toEqual([]);
     expect(await doctors.paperTicket("cert")).toBeNull();
@@ -162,6 +172,8 @@ describe.skipIf(!uri)("on a real database", () => {
     expect(await doctors.apply(mine, await uploads("other@x.test"))).toEqual({ errors: null });
     expect(await doctors.myApplication()).toMatchObject({ status: "checking", reason: "" });
     // Same name as the first doctor, so a different address.
+    // Not approved, so not on the site.
+    expect((await (await import("@/server/public")).publicDoctors()).map((d) => d.slug)).toEqual(["dr-farzana-rahman"]);
     const slugs = await db().collection("doctors").distinct("slug");
     expect(new Set(slugs).size).toBe(2);
   });

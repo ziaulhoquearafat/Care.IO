@@ -17,5 +17,12 @@ export const meetingTime = (date: Date) =>
 /** Today in Dhaka as "2026-12-26". */
 export const todayKey = () => new Intl.DateTimeFormat("en-CA", dhaka).format(new Date());
 
-export const dayLabel = (key: string) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(key));
+
+const utc = (options: Intl.DateTimeFormatOptions) => (key: string) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(new Date(key));
+export const dayLabel = (key: string) => utc({ weekday: "long", day: "numeric", month: "long" })(key);
+export const shortDay = utc({ weekday: "short" });
+export const dayOfMonth = utc({ day: "numeric" });
+export const longDay = utc({ weekday: "long" });
+
+export const taka = (n: number) => `Tk ${n.toLocaleString("en-US")}`;

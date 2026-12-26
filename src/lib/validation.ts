@@ -9,12 +9,14 @@ const name = (missing: string) => z.string().trim().min(1, missing).max(80, "Use
 
 export const signInForm = z.object({ email, password: z.string().min(1, "Enter your password.").max(128, "That’s too long.") });
 
+const phone = z
+  .string()
+  .transform((v) => v.replace(/\D/g, "").replace(/^88(?=01)/, ""))
+  .pipe(z.string().regex(/^01\d{9}$/, "Enter 11 digits, starting with 01."));
+
 export const registerForm = z.object({
   name: name("Enter your name."),
-  phone: z
-    .string()
-    .transform((v) => v.replace(/\D/g, "").replace(/^88(?=01)/, ""))
-    .pipe(z.string().regex(/^01\d{9}$/, "Enter 11 digits, starting with 01.")),
+  phone,
   email,
   password: newPassword,
   agree: z.literal("on", "Tick this to go on."),
@@ -29,6 +31,48 @@ export const resetForm = z
 /** Patients register and doctors apply, so only these two are invited. */
 export const inviteForm = z.object({ name: name("Enter their name."), email, role: z.enum(["desk", "admin"], "Pick a role.") });
 
+const whole = (min: number, max: number, message: string) =>
+  z.string().trim().regex(/^\d+$/, message).transform(Number).pipe(z.number().min(min, message).max(max, message));
+const fee = whole(100, 10000, "Enter an amount from 100 to 10000.");
+const objectId = (message: string) => z.string().regex(/^[a-f\d]{24}$/, message);
+
+export const applyForm = z.object({
+  name: name("Enter your full name."),
+  phone,
+  gender: z.enum(["woman", "man"], "Choose one."),
+  bmdcNo: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z][- ]?\d{3,6}$/, "Enter one letter and the digits, like A-12345.")
+    .transform((v) => v.replace(/^([A-Z])[- ]?/, "$1-")),
+  specialtyId: objectId("Choose the closest one."),
+  degrees: z.string().trim().min(1, "Enter your degrees, MBBS first.").max(120, "Use 120 characters or fewer."),
+  years: whole(0, 60, "Enter a number from 0 to 60."),
+  fee,
+  sitDays: z.array(z.coerce.number().int().min(0).max(6)).min(1, "Choose at least one day.").max(7),
+  agree: z.literal("on", "Tick this so we’re allowed to check."),
+});
+
+export const declineReasons = ["BMDC number doesn’t match", "A certificate can’t be read", "No room for this specialty now"] as const;
+export const declineForm = z.object({
+  id: objectId("Reload the page."),
+  reason: z.enum(declineReasons, "Choose a reason."),
+  note: z.string().trim().max(500, "Use 500 characters or fewer."),
+});
+
+export const specialtyForm = z.object({
+  id: z.union([z.literal(""), objectId("Reload the page.")]),
+  name: z.string().trim().min(1, "Enter a name.").max(40, "Use 40 characters or fewer."),
+  say: z.string().trim().min(1, "Write what people come for.").max(60, "Use 60 characters or fewer."),
+});
+
+export const profileForm = z.object({ bio: z.string().trim().max(300, "Use 300 characters or fewer."), fee });
+
+export const timeOffForm = z
+  .object({ from: z.iso.date("Pick the first day."), to: z.iso.date("Pick the last day.") })
+  .refine((f) => f.to >= f.from, { path: ["to"], message: "This is before the first day." });
+
 /** What a form gets back. `values` refills the boxes, passwords never included. */
 export type FormState = {
   errors?: Record<string, string>;
@@ -38,8 +82,10 @@ export type FormState = {
   done?: string;
 };
 
-export function readForm<T>(schema: z.ZodType<T>, form: FormData): { data: T } | { state: FormState } {
-  const raw = Object.fromEntries([...form].filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+/** `lists` names the boxes that can be ticked more than once. */
+export function readForm<T>(schema: z.ZodType<T>, form: FormData, lists: string[] = []): { data: T } | { state: FormState } {
+  const raw: Record<string, unknown> = Object.fromEntries([...form].filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+  for (const key of lists) raw[key] = form.getAll(key);
   const result = schema.safeParse(raw);
   if (result.success) return { data: result.data };
   const errors: Record<string, string> = {};
@@ -47,11 +93,11 @@ export function readForm<T>(schema: z.ZodType<T>, form: FormData): { data: T } |
   return { state: { errors, values: refill(form) } };
 }
 
+const secret = ["password", "again", "token"];
+
 export function refill(form: FormData) {
-  return Object.fromEntries(
-    ["name", "phone", "email", "agree", "role"].flatMap((key) => {
-      const value = form.get(key);
-      return typeof value === "string" ? [[key, value]] : [];
-    }),
-  );
+  const values: Record<string, string> = {};
+  // Boxes ticked more than once come back comma separated.
+  for (const [key, value] of form) if (typeof value === "string" && !secret.includes(key) && !key.startsWith("$")) values[key] = key in values ? `${values[key]},${value}` : value;
+  return values;
 }

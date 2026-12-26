@@ -123,8 +123,8 @@ export const getUser = cache(async () => {
   if (!getSessionCookie(head)) return null;
   const session = await (await getAuth()).api.getSession({ headers: head });
   if (!session) return null;
-  const { id, name, email, role } = session.user;
-  return { id, name, email, role: role as Role };
+  const { id, name, email, role, phone } = session.user;
+  return { id, name, email, phone: phone ?? "", role: role as Role };
 });
 
 /**

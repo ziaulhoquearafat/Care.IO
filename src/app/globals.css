@@ -171,3 +171,23 @@
   width: min(1320px, 100% - 2 * clamp(18px, 4.5vw, 72px));
   margin-inline: auto;
 }
+
+/* Sign-in pages: the photo is uncovered once, then stays still. */
+.scene img {
+  animation: scene-in 1.2s cubic-bezier(0.87, 0, 0.13, 1) both;
+}
+.scene p {
+  animation: scene-words 0.8s 0.6s var(--ease-out) both;
+}
+@keyframes scene-in {
+  from {
+    clip-path: inset(100% 0 0 0);
+    scale: 1.18;
+  }
+}
+@keyframes scene-words {
+  from {
+    opacity: 0;
+    translate: 0 30px;
+  }
+}

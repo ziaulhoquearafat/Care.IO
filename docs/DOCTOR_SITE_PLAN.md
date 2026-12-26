@@ -191,7 +191,7 @@ src/
   app/
     (public)/   (auth)/
     patient/    doctor/    desk/    admin/      ← প্রতিটার layout-এ role যাচাই
-    api/auth/[...all]/   api/payments/ipn/   api/cron/reminders/
+    api/payments/ipn/   api/cron/reminders/
   server/                                      ← শুধু সার্ভারে চলে
     auth.ts          requireRole()
     appointments.ts  schedule.ts  doctors.ts  payments.ts  prescriptions.ts  ...
@@ -201,7 +201,7 @@ src/
 ```
 - পেজ সরাসরি `server/`-এর function দিয়ে ডাটা পড়বে।
 - Form জমা হবে Server Action দিয়ে।
-- API route থাকবে শুধু বাইরের কারও জন্য: auth, payment gateway, cron।
+- API route থাকবে শুধু বাইরের কারও জন্য: payment gateway, cron। Login-এর কোনো public API নেই, যাতে চেষ্টার সীমা এড়ানো না যায়।
 - **ডাটা ছোঁয়া প্রতিটা function প্রথমে `requireRole()` ডাকবে।** `proxy.ts` শুধু login পেজে পাঠাবে, আসল পাহারা দেবে না। Next.js-এর guide-ও এটাই বলে।
 
 ### ৬.২ Database

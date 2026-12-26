@@ -15,19 +15,19 @@ The site is being rebuilt. The first version, a caregiving service, is kept on t
 | `docs/DOCTOR_SITE_PLAN.md` | What the site does, its rules, and the phases (in Bangla) |
 | `docs/DESIGN_PLAN.md` | The list of designs and the decisions behind them (in Bangla) |
 
-**Done so far:** Phase 0 (a clean start) and Phase 1 (colors, fonts, buttons, forms, the public and dashboard frames).
+**Done so far:** Phase 0 (a clean start) and Phase 1 (colors, fonts, buttons, forms, the public and dashboard frames). Phase 2 (accounts and the four roles) is written and waits for a check on a real database.
 
 ## Built with
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, MongoDB with Mongoose.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, MongoDB with Mongoose, Better Auth for sign-in.
 
 ## Run it
 
-You need Node.js 20.9 or newer and a MongoDB database.
+You need Node.js 20.12 or newer and a MongoDB database. MongoDB Atlas is easiest: sign-up uses transactions, which a plain local MongoDB doesn’t have.
 
 ```bash
 npm install
-cp .env.example .env   # then fill in MONGO_URI
+cp .env.example .env   # then fill in MONGO_URI and BETTER_AUTH_SECRET
 npm run dev
 ```
 
@@ -35,8 +35,21 @@ Open http://localhost:3000. While developing, http://localhost:3000/kit shows ev
 
 ```bash
 npm run lint
+npm test
 npm run build
 ```
+
+## Accounts
+
+Patients register themselves. Admins invite front desk staff and other admins on `/admin/users`. To make the first admin, register on the site, open the link in the email, then run:
+
+```bash
+npm run make-admin -- you@example.com
+```
+
+Without `RESEND_API_KEY`, emails are printed in the terminal while developing. The live site can’t create accounts until it’s set.
+
+Every page, action and data function behind a sign-in starts with `requireRole()` from `src/server/auth.ts`. A page for the wrong role is a 404.
 
 ## Branches
 

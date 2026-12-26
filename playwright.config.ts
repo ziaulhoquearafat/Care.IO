@@ -7,7 +7,8 @@ export default defineConfig({
   timeout: 150_000,
   expect: { timeout: 30_000 },
   forbidOnly: !!process.env.CI,
-  reporter: process.env.CI ? "line" : "list",
+  // "github" puts a failure on the run page, readable without opening the log.
+  reporter: process.env.CI ? [["line"], ["github"]] : "list",
   use: {
     ...devices["Desktop Chrome"],
     baseURL: "http://localhost:3123",
@@ -26,7 +27,10 @@ export default defineConfig({
       MONGO_DB: "care-io-e2e",
       BETTER_AUTH_SECRET: "only-for-the-end-to-end-test-0123456789",
       SITE_URL: "http://localhost:3123",
+      // All three or the doctor pages fail. They only build picture addresses here, which the test never loads.
       CLOUDINARY_CLOUD_NAME: "demo",
+      CLOUDINARY_API_KEY: "demo",
+      CLOUDINARY_API_SECRET: "demo",
       // Empty, so the keys in .env are never used: no real email, no real payment.
       RESEND_API_KEY: "",
       STRIPE_SECRET_KEY: "",

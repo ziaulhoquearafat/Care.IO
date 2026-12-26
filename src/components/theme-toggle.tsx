@@ -1,6 +1,7 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
+import { useLayoutEffect } from "react";
 import { cn } from "@/lib/utils";
 
 function toggle() {
@@ -16,6 +17,13 @@ function toggle() {
 
 /** Both icons and words are always there and CSS shows one, so the server never has to know the theme. */
 export function ThemeToggle({ wordClass }: { wordClass?: string }) {
+  // The script in the root layout sets this first. A 404 from a dashboard is drawn in the browser, where it doesn't run.
+  useLayoutEffect(() => {
+    try {
+      if (localStorage.getItem("careio-theme") === "dark") document.documentElement.dataset.theme = "dark";
+    } catch {}
+  }, []);
+
   return (
     <button
       type="button"

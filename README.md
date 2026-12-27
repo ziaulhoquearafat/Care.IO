@@ -1,102 +1,109 @@
-# 🏥 Care.IO - Premium Caregiving Services Platform
+# Care.IO
 
-[![Next.js](https://img.shields.io/badge/Next.js-14+-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Latest-success?style=for-the-badge&logo=mongodb)](https://www.mongodb.com/)
-[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
-[![Stripe](https://img.shields.io/badge/Stripe-Integrated-blue?style=for-the-badge&logo=stripe)](https://stripe.com/)
-[![Framer Motion](https://img.shields.io/badge/Framer_Motion-Animated-FF0055?style=for-the-badge&logo=framer)](https://www.framer.com/motion/)
+A full-stack caregiving booking site. Families find care for a baby, an elderly parent or someone who is ill, choose the hours or days they need, and pay online.
 
-Care.IO is a comprehensive, full-stack caregiving service platform built with Next.js App Router. It connects users with certified caregivers, offering seamless booking, secure payments, and role-based administrative controls wrapped in a premium, highly animated user interface.
+**Live site:** [care-io-psi.vercel.app](https://care-io-psi.vercel.app/)
 
-🔗 **Live Preview:** [https://care-io-psi.vercel.app/](https://care-io-psi.vercel.app/)
+## Features
 
----
+**For families**
 
-## ✨ Key Features
+- Register and sign in with email and password
+- Browse services in three groups: Baby Care, Elderly Service and Sick People Service
+- Book by the hour or by the day, with a location picked from division, district, city and area
+- See the total cost before booking, then pay by card with Stripe
+- Follow each booking and its status in My Bookings
+- Update name and contact number on the profile page
+- Light and dark mode, on phone and desktop
 
-### 👤 For Users:
+**For admins**
 
-- **Seamless Authentication:** Secure JWT-based login and registration (HTTP-only cookies).
-- **Premium UI/UX:** Smooth scroll animations via **Framer Motion** and a custom "Dim Slate" dark/light mode toggle.
-- **Service Booking:** Date, time, and location-based dynamic booking system.
-- **Secure Payments:** Integrated **Stripe Checkout** for processing premium caregiving service fees safely.
-- **Personalized Dashboard:** Manage personal information and track booking statuses (Pending/Paid) in real-time.
+- Revenue for today, the last 7 days and all time
+- A 7-day sales chart and the latest bookings
+- Add, edit and delete services
 
-### 👑 For Administrators:
+## Tech stack
 
-- **Advanced Analytics Dashboard:** Real-time data visualization using **Recharts** to track total revenue, daily growth percentages, and recent bookings.
-- **Service Management (CRUD):** Easily add, update, or remove caregiving services directly from the dashboard using secure API routes.
-- **Order Management:** Monitor user bookings and transaction statuses.
+| Part | Built with |
+|---|---|
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
+| Styling | Tailwind CSS 4, shadcn/ui, next-themes |
+| Animation | Framer Motion |
+| Database | MongoDB with Mongoose |
+| Sign-in | JSON Web Tokens in an HTTP-only cookie, bcryptjs |
+| Payment | Stripe Payment Element |
+| Charts | Recharts |
+| Hosting | Vercel |
 
----
+## Run it on your computer
 
-## 🛠️ Tech Stack
+You need Node.js 20.9 or newer, a MongoDB database and a Stripe account with test keys.
 
-- **Frontend:** Next.js (App Router), React, Tailwind CSS v4, Shadcn UI
-- **Backend:** Next.js API Routes (Serverless), Node.js
-- **Database:** MongoDB, Mongoose
-- **Animations:** Framer Motion
-- **Data Visualization:** Recharts
-- **Payment Gateway:** Stripe
-- **Authentication:** JSON Web Tokens (JWT), bcryptjs
+1. Clone the project and install the packages:
 
----
-
-## 🚀 Development Workflow & Architecture
-
-This application was engineered with a focus on modern development practices, utilizing **AI-assisted coding and advanced prompt engineering** to accelerate the development lifecycle. This approach enabled rapid prototyping, clean component-based architecture, and highly efficient debugging, ensuring a production-ready application with robust features.
-
----
-
-## 💻 Getting Started
-
-Follow these steps to run the project locally on your machine.
-
-### Prerequisites
-
-- Node.js (v18 or higher)
-- MongoDB Database URI
-- Stripe Account (for API keys)
-
-### Installation
-
-1. **Clone the repository:**
-
-```bash
-   git clone [https://github.com/your-username/care-io.git](https://github.com/your-username/care-io.git)
-   cd care-io
+   ```bash
+   git clone https://github.com/ziaulhoquearafat/Care.IO.git
+   cd Care.IO
    npm install
+   ```
+
+2. Create a file named `.env` in the project folder:
+
+   ```env
+   MONGO_URI=your_mongodb_connection_string
+   JWT_SECRET=a_long_random_text
+   STRIPE_SECRET_KEY=sk_test_your_key
+   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_your_key
+   ```
+
+3. Start the site and open [localhost:3000](http://localhost:3000):
+
+   ```bash
+   npm run dev
+   ```
+
+### Make an admin
+
+Every new account is a normal user. To make one an admin, open the `users` collection in MongoDB, change that account's `role` to `admin`, then sign out and sign in again. The dashboard is at `/admin-dashboard`.
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the site for development |
+| `npm run build` | Builds it for production |
+| `npm start` | Runs the production build |
+| `npm run lint` | Checks the code with ESLint |
+
+## Project structure
+
+```
+src/
+  app/
+    (public)/     home, about, services
+    (auth)/       login, register
+    (private)/    booking, my bookings, profile, admin dashboard
+    api/          sign-in, services, bookings, payments, analytics
+  components/     page sections, forms and shared parts
+  lib/            database connection and helpers
+  models/         User, Service, Booking
+  data/           locations a service can be booked in
 ```
 
-Set up Environment Variables:
-Create a .env.local file in the root directory and add the following keys:
+## Pages
 
-# Database
+| Page | Who it is for |
+|---|---|
+| `/` , `/about` | Everyone |
+| `/service`, `/service/[id]` | Everyone |
+| `/login`, `/register` | Everyone |
+| `/booking/[id]`, `/my-bookings`, `/profile` | Signed-in users |
+| `/admin-dashboard`, `/admin-dashboard/services` | Admins |
 
-MONGODB_URI=your_mongodb_connection_string
+## Author
 
-# Authentication
+**Md Ziaul Hoque Arafat**, Full-Stack Developer (MERN / Next.js)
 
-JWT_SECRET=your_super_secret_jwt_key
-
-# Stripe
-
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key
-STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key
-
-npm run dev
-
-Open http://localhost:3000 with your browser to see the result.
-
-👨‍💻 Author
-Md Ziaul Hoque Arafat
-
-Full-Stack Developer (MERN / Next.js)
-
-Email: [mdarafat3167@gmail.com](mailto:mdarafat3167@gmail.com)
-
-LinkedIn: [https://www.linkedin.com/in/ziaul-hoque-arafat/](https://www.linkedin.com/in/ziaul-hoque-arafat/)
-
-GitHub: [https://github.com/ziaulhoquearafat](https://github.com/ziaulhoquearafat)
-
-If you find this project useful, please consider giving it a ⭐!
+- Email: [mdarafat3167@gmail.com](mailto:mdarafat3167@gmail.com)
+- LinkedIn: [ziaul-hoque-arafat](https://www.linkedin.com/in/ziaul-hoque-arafat/)
+- GitHub: [ziaulhoquearafat](https://github.com/ziaulhoquearafat)

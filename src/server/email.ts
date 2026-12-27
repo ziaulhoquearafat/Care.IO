@@ -1,7 +1,7 @@
 import "server-only";
 import { clinic } from "@/lib/clinic";
 
-/** Without a Resend key a developer reads emails in the terminal. The live site has to say it can't send. */
+/** Tickets and reminders are off until there's a Resend key. While developing they're printed in the terminal. */
 export const canSendEmail = () => process.env.NODE_ENV !== "production" || !!process.env.RESEND_API_KEY;
 
 export const siteUrl =
@@ -24,7 +24,7 @@ export async function sendEmail(mail: Mail) {
   const url = siteUrl + mail.button.path;
   const key = process.env.RESEND_API_KEY;
   if (!key) {
-    if (!canSendEmail()) throw new Error("RESEND_API_KEY is missing, so no email can be sent.");
+    if (!canSendEmail()) return;
     console.log(`\n[email] To: ${mail.to}\n[email] ${mail.subject}\n[email] ${mail.button.label}: ${url}\n`);
     return;
   }

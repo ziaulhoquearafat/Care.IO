@@ -1,116 +1,49 @@
 import "server-only";
-import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
-import { getSessionCookie } from "better-auth/cookies";
-import { nextCookies } from "better-auth/next-js";
-import { headers } from "next/headers";
+import { jwtVerify, SignJWT } from "jose";
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { after } from "next/server";
 import { cache } from "react";
 import type { Role } from "@/components/dashboard/menus";
-import { clinic } from "@/lib/clinic";
-import { authDatabase, forget } from "./database";
-import { sendEmail, siteUrl } from "./email";
+import { SESSION_COOKIE } from "@/lib/session-cookie";
+import { models } from "./models";
 
-/**
- * There is no public /api/auth route on purpose. Every form goes through a Server Action, so nobody can reach the
- * library's own endpoints and get around the limits, the lock or a role check.
- */
-async function build() {
-  const secret = process.env.BETTER_AUTH_SECRET;
-  if (!secret || secret.length < 32) throw new Error("BETTER_AUTH_SECRET is missing or shorter than 32 characters. See .env.example.");
+const WEEK = 7 * 24 * 60 * 60;
 
-  const auth = betterAuth({
-    appName: "Care.IO",
-    secret,
-    baseURL: siteUrl,
-    database: await authDatabase(),
-    logger: { level: "error" },
-    user: {
-      additionalFields: {
-        // input: false means no form can set it, whatever someone sends.
-        role: { type: "string", required: true, defaultValue: "patient", input: false },
-        phone: { type: "string", required: false },
-        blocked: { type: "boolean", required: false, input: false },
-      },
-    },
-    databaseHooks: {
-      session: {
-        create: {
-          // Checked after the password, so only its owner ever learns an account is blocked.
-          before: async (session) => {
-            const user = (await (await auth.$context).internalAdapter.findUserById(session.userId)) as { blocked?: boolean } | null;
-            if (user?.blocked) throw new APIError("FORBIDDEN", { code: "ACCOUNT_BLOCKED", message: "Account blocked" });
-          },
-        },
-      },
-    },
-    // Signing in also sets a signed JWT cookie. getUser() still asks the database, so blocking someone or
-    // ending a session counts at once, which a token alone can't do.
-    session: { cookieCache: { enabled: true, strategy: "jwt", maxAge: 5 * 60 } },
-    emailAndPassword: {
-      enabled: true,
-      minPasswordLength: 10,
-      revokeSessionsOnPasswordReset: true,
-      resetPasswordTokenExpiresIn: 30 * 60,
-      sendResetPassword: ({ user, token }) =>
-        sendEmail({
-          to: user.email,
-          subject: "Set a new password",
-          preview: "The link works for 30 minutes.",
-          title: "Set a new password",
-          text: "Someone asked for this from the sign-in page. If it was you, go ahead.",
-          button: { label: "Choose a new password", path: `/reset-password?token=${token}` },
-          small: "The link works for 30 minutes and only once. If it wasn’t you, ignore this. Your old password still works.",
-        }),
-      onPasswordReset: async ({ user }) => {
-        await forget(`sign-in:${user.email}`);
-        // Opening the link proved the address is theirs. It also turns an invited account "Active".
-        if (!user.emailVerified) await (await auth.$context).internalAdapter.updateUser(user.id, { emailVerified: true });
-        const when = new Intl.DateTimeFormat("en-GB", {
-          timeZone: "Asia/Dhaka", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true,
-        }).format(new Date());
-        after(
-          sendEmail({
-            to: user.email,
-            subject: "Your password was changed",
-            preview: "If that wasn’t you, act now.",
-            title: "Your password was changed",
-            text: `It happened on ${when}. Every other device has been signed out.`,
-            button: { label: "Wasn’t you? Set a new one", path: "/forgot-password" },
-            small: `If it wasn’t you, call the desk on ${clinic.phone} too.`,
-          }).catch(logEmail),
-        );
-      },
-    },
-    // Sending after the answer keeps "no such account" and "email sent" equally fast.
-    advanced: { backgroundTasks: { handler: (task) => after(task.catch(logEmail)) } },
-    plugins: [nextCookies()],
-  });
-  return auth;
+function key() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) throw new Error("JWT_SECRET is missing or shorter than 32 characters. See .env.example.");
+  return new TextEncoder().encode(secret);
 }
 
-const logEmail = (error: unknown) => console.error("[email]", error instanceof Error ? error.message : "failed");
-
-let auth: ReturnType<typeof build> | undefined;
-
-export function getAuth() {
-  auth ??= build().catch((error) => {
-    // Forget the failed attempt, so the next request tries again.
-    auth = undefined;
-    throw error;
+/** Signs someone in for a week, or until the browser closes. The token holds the account's id and nothing else. */
+export async function startSession(userId: string, remember: boolean) {
+  const token = await new SignJWT().setProtectedHeader({ alg: "HS256" }).setSubject(userId).setIssuedAt().setExpirationTime(`${WEEK}s`).sign(key());
+  (await cookies()).set(SESSION_COOKIE, token, {
+    httpOnly: true, // no script on the page can read it
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    ...(remember && { maxAge: WEEK }),
   });
-  return auth;
 }
 
-/** Who is signed in, read from the database, so a changed role or an ended session counts at once. */
+// shortcut: signing out clears this browser's cookie, a token copied out of it before that works until its week is
+// over. Keep a list of sessions in the database if that ever matters; blocking the account stops it at once.
+export async function endSession() {
+  (await cookies()).delete(SESSION_COOKIE);
+}
+
+/** Who is signed in. The account is read from the database each time, so a changed role or a block counts at once. */
 export const getUser = cache(async () => {
-  const head = await headers();
-  if (!getSessionCookie(head)) return null;
-  const session = await (await getAuth()).api.getSession({ headers: head, query: { disableCookieCache: true } });
-  if (!session) return null;
-  const { id, name, email, role, phone } = session.user;
-  return { id, name, email, phone: phone ?? "", role: role as Role };
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const secret = key();
+  const id = await jwtVerify(token, secret, { algorithms: ["HS256"] }).then(({ payload }) => payload.sub, () => undefined);
+  if (!id) return null; // made up, changed or too old
+  const { User } = await models();
+  const user = await User.findById(id).lean();
+  if (!user || user.blocked) return null;
+  return { id, name: user.name, email: user.email, phone: user.phone ?? "", role: user.role as Role };
 });
 
 /**

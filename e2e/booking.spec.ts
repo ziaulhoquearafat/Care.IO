@@ -24,11 +24,10 @@ async function account(browser: Browser, email: string, name: string, role: stri
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect.poll(async () => await db().collection("user").countDocuments({ email })).toBe(1);
-  await page.waitForURL("**/patient");
-  // Signing up signs in; each account signs in again below, as its new role.
-  await page.context().clearCookies();
-  await db().collection("user").updateOne({ email }, { $set: { role } });
+  await expect.poll(async () => await db().collection("users").countDocuments({ email })).toBe(1);
+  await page.waitForURL("**/login?new=1");
+  await expect(page.getByText("Your account is ready")).toBeVisible();
+  await db().collection("users").updateOne({ email }, { $set: { role } });
   return page;
 }
 
@@ -45,7 +44,7 @@ test("a patient books, the desk checks them in, the doctor prescribes", async ({
   const desk = await account(browser, "desk@e2e.test", "Nadia Islam", "desk");
   const doctor = await account(browser, "doctor@e2e.test", "Farhana Islam", "doctor");
 
-  const doctorId = String((await db().collection("user").findOne({ email: "doctor@e2e.test" }))!._id);
+  const doctorId = String((await db().collection("users").findOne({ email: "doctor@e2e.test" }))!._id);
   const specialtyId = (await db().collection("specialties").insertOne({ name: "Medicine", say: "Fever", slug: "medicine", on: true, order: 1 })).insertedId;
   const paper = { publicId: "x", version: 1, format: "jpg" };
   await db().collection("doctors").insertOne({
@@ -81,4 +80,50 @@ test("a patient books, the desk checks them in, the doctor prescribes", async ({
   await expect(patient.getByText("Paracetamol 500 mg")).toBeVisible();
   await patient.goto("/patient/visits");
   await expect(patient.getByRole("button", { name: /^Review, / })).toBeVisible();
+});
+
+test("signing in and out", async ({ browser }) => {
+  const page = await account(browser, "door@e2e.test", "Rehana Begum", "patient");
+  const session = async () => (await page.context().cookies()).find((c) => c.name === "careio_session");
+
+  // Sent to sign in, and back to the same page afterwards.
+  await page.goto("/patient/visits");
+  await page.waitForURL("**/login?next=%2Fpatient%2Fvisits");
+  await expect(page.getByText("Forgot your password")).toHaveCount(0);
+  await page.getByLabel("Email").fill("door@e2e.test");
+  await page.getByLabel("Password", { exact: true }).fill("not the password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("That email and password don’t match")).toBeVisible();
+  expect(await session()).toBeUndefined();
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL("**/patient/visits");
+  expect(await session()).toMatchObject({ httpOnly: true, sameSite: "Lax" });
+  expect((await session())!.value.split(".")).toHaveLength(3);
+
+  // Someone else's side isn't there for them, and the old pages are gone.
+  expect((await page.goto("/admin"))!.status()).toBe(404);
+  expect((await page.goto("/forgot-password"))!.status()).toBe(404);
+
+  await page.goto("/patient");
+  await page.getByRole("button", { name: "Sign out" }).first().click();
+  await page.waitForURL("**/login");
+  expect(await session()).toBeUndefined();
+  await page.goto("/patient");
+  await page.waitForURL("**/login?next=%2Fpatient");
+});
+
+test("an admin adds front desk staff", async ({ browser }) => {
+  const admin = await account(browser, "boss@e2e.test", "Kamal Hossain", "admin");
+  await signIn(admin, "boss@e2e.test", "/admin");
+  await admin.goto("/admin/users");
+  await admin.getByRole("button", { name: "Add staff" }).click();
+  await admin.getByLabel("Name").fill("Tania Akter");
+  await admin.getByRole("dialog").getByLabel("Email").fill("tania@e2e.test");
+  await admin.getByRole("dialog").getByLabel("Password").fill(PASSWORD);
+  await admin.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(admin.getByText("Tania Akter can sign in now")).toBeVisible();
+
+  const desk = await (await browser.newContext()).newPage();
+  await signIn(desk, "tania@e2e.test", "/desk");
 });

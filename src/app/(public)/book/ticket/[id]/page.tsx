@@ -20,7 +20,7 @@ export default async function TicketPage({ params }: PageProps<"/book/ticket/[id
           <h1 className="text-display-md">You’re on the list</h1>
           <p className="mt-5 max-w-[46ch] text-lead text-on-navy-muted">{dayLabel(v.day)} at {clockTime(v.minute)}, with {v.doctor}. Bring {taka(v.fee)} for the desk.</p>
           <dl className="mt-8 max-w-[520px] divide-y divide-navy-line border-y border-navy-line">
-            {[["In a minute", "An email with your serial"], [clockTime(v.minute - 10), "Come to the front desk, ten minutes early"]].map(([term, text]) => (
+            {[["Any time", "Find your serial under your visits"], [clockTime(v.minute - 10), "Come to the front desk, ten minutes early"]].map(([term, text]) => (
               <div key={term} className="grid grid-cols-[120px_minmax(0,1fr)] gap-4 py-3">
                 <dt className="font-semibold">{term}</dt>
                 <dd className="text-on-navy-muted">{text}</dd>

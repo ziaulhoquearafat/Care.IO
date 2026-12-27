@@ -14,10 +14,10 @@
     "restore": "node --env-file=.env scripts/backup.mjs in"
   },
   "dependencies": {
-    "better-auth": "^1.7.32",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "gsap": "^3.15.1",
+    "jose": "^6.3.1",
     "lucide-react": "^1.96.0",
     "mongoose": "^9.13.6",
     "next": "16.5.3",

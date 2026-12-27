@@ -4,8 +4,7 @@ import { SiteFooter } from "@/components/site/site-footer";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { clinic } from "@/lib/clinic";
 
-// These pages can carry a one-time link in their address, so it's never passed on to another site.
-export const metadata: Metadata = { robots: { index: false }, referrer: "same-origin" };
+export const metadata: Metadata = { robots: { index: false } };
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (

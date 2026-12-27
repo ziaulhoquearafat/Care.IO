@@ -57,9 +57,9 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             <p className="mt-4 max-w-[52ch] text-lead text-muted-foreground">Sign in and you come straight back to this time. It is yours once you confirm.</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Button asChild variant="sky" size="lg"><Link href={`/login?next=${back}`}>Sign in</Link></Button>
-              <Button asChild variant="outline" size="lg"><Link href="/register">Create an account</Link></Button>
+              <Button asChild variant="outline" size="lg"><Link href={`/register?next=${back}`}>Create an account</Link></Button>
             </div>
-            <p className="mt-5 max-w-[52ch] text-muted-foreground">A new account needs a name, a phone number and an email you can open. We never ask for your NID.</p>
+            <p className="mt-5 max-w-[52ch] text-muted-foreground">A new account needs a name, a phone number and an email. We never ask for your NID.</p>
           </>
         ) : !people ? (
           <Notice tone="wait" title="This is a staff account">

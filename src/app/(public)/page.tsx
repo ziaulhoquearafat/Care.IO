@@ -134,7 +134,7 @@ export default async function Home() {
             <ol>
               <li><h3>Choose a doctor and a time</h3><p>You only see times that are really free. If someone takes one first, it disappears.</p></li>
               <li><h3>Say who it’s for</h3><p>You, your child, your father. Pay online or at the desk.</p></li>
-              <li><h3>Get your serial</h3><p>It comes by email, with a reminder the evening before.</p></li>
+              <li><h3>Get your serial</h3><p>It’s on your screen the moment you book, and stays in your account.</p></li>
             </ol>
           </div>
           <div className="phone" aria-hidden>
@@ -190,7 +190,7 @@ export default async function Home() {
           <div className="fan">
             <article className="pc c1"><h3>Cash or card at the desk</h3><p>Pay when you arrive.</p></article>
             <article className="pc c2"><h3>International cards</h3><p>Visa, Mastercard and Amex through Stripe. Useful when you’re booking for parents from abroad.</p></article>
-            <article className="pc c3"><h3>bKash, Nagad, local cards</h3><p>Through SSLCommerz. The receipt lands in your email.</p></article>
+            <article className="pc c3"><h3>bKash, Nagad, local cards</h3><p>Through SSLCommerz. The receipt stays in your account.</p></article>
           </div>
         </div>
       </section>
@@ -277,7 +277,7 @@ export default async function Home() {
             ))}
           </div>
           <h2 data-lines>Only people who came can leave a review</h2>
-          <p className="lead">After the visit we email one link. Low ratings stay up. This clinic is new, so the first reviews will appear here after the first visits.</p>
+          <p className="lead">After the visit you can rate it from your account. Low ratings stay up. This clinic is new, so the first reviews will appear here after the first visits.</p>
         </div>
       </section>
 

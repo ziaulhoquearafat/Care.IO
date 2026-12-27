@@ -20,7 +20,7 @@ export default async function RefundsPage() {
         {rows.length ? (
           <PaymentRows rows={rows} action={(r) => (
             <Ask action={markRefunded} id={r.id} label="Mark as returned" about={`${r.name}, ${taka(r.amount)}`} title={`Is ${taka(r.amount)} already with ${r.name}?`}
-              description="This only records it. It doesn’t move any money. The patient gets an email." confirm="Yes, it’s returned" />
+              description="This only records it. It doesn’t move any money. The patient sees it under their visits." confirm="Yes, it’s returned" />
           )} />
         ) : (
           <CardContent className="pt-[18px] text-muted-foreground">Nothing to return.</CardContent>

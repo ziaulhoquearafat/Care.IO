@@ -22,14 +22,8 @@ export const registerForm = z.object({
   agree: z.literal("on", "Tick this to go on."),
 });
 
-export const emailForm = z.object({ email });
-
-export const resetForm = z
-  .object({ token: z.string(), password: newPassword, again: z.string() })
-  .refine((f) => f.password === f.again, { path: ["again"], message: "The two passwords aren’t the same." });
-
-/** Patients register and doctors apply, so only these two are invited. */
-export const inviteForm = z.object({ name: name("Enter their name."), email, role: z.enum(["desk", "admin"], "Pick a role.") });
+/** Patients register and doctors apply, so an admin adds only these two. */
+export const staffForm = z.object({ name: name("Enter their name."), email, password: newPassword, role: z.enum(["desk", "admin"], "Pick a role.") });
 
 const whole = (min: number, max: number, message: string) =>
   z.string().trim().regex(/^\d+$/, message).transform(Number).pipe(z.number().min(min, message).max(max, message));
@@ -93,7 +87,7 @@ export function readForm<T>(schema: z.ZodType<T>, form: FormData, lists: string[
   return { state: { errors, values: refill(form) } };
 }
 
-const secret = ["password", "again", "token", "current"];
+const secret = ["password"];
 
 export function refill(form: FormData) {
   const values: Record<string, string> = {};
@@ -180,6 +174,3 @@ export const reviewForm = z.object({
 });
 
 export const detailsForm = registerForm.pick({ name: true, phone: true });
-export const passwordForm = z
-  .object({ current: z.string().min(1, "Enter your password.").max(128, "That’s too long."), password: newPassword, again: z.string() })
-  .refine((f) => f.password === f.again, { path: ["again"], message: "The two passwords aren’t the same." });

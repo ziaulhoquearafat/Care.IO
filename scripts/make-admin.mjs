@@ -1,4 +1,4 @@
-// Turns an existing account into an admin. Only the first admin needs this; admins invite the rest on /admin/users.
+// Turns an existing account into an admin. Only the first admin needs this; admins add the rest on /admin/users.
 //   npm run make-admin -- you@example.com
 import mongoose from "mongoose";
 
@@ -11,10 +11,10 @@ if (!email?.includes("@") || !uri) {
 try {
   // The same database name as src/lib/dbConnect.ts.
   await mongoose.connect(uri, { dbName: "care-io-clinic", serverSelectionTimeoutMS: 8000 });
-  const users = mongoose.connection.collection("user");
+  const users = mongoose.connection.collection("users");
   const user = await users.findOne({ email });
   if (!user) throw new Error("No account uses that email. Make one on /register first.");
-  await users.updateOne({ _id: user._id }, { $set: { role: "admin", emailVerified: true, updatedAt: new Date() } });
+  await users.updateOne({ _id: user._id }, { $set: { role: "admin", updatedAt: new Date() } });
   console.log(`${email} is an admin now (it was: ${user.role}).`);
 } catch (error) {
   console.error(error.message);

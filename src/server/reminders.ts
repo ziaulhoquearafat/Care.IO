@@ -5,7 +5,7 @@ import type { DoctorDoc } from "@/models/doctor";
 import { clinic } from "@/lib/clinic";
 import { comingDays } from "@/lib/slots";
 import { todayKey } from "@/lib/time";
-import { sendEmail } from "./email";
+import { canSendEmail, sendEmail } from "./email";
 import { models } from "./models";
 import { when } from "./visit-email";
 
@@ -14,6 +14,7 @@ import { when } from "./visit-email";
  * one that fails is let go again for the next run. Only the cron route calls this.
  */
 export async function sendReminders() {
+  if (!canSendEmail()) return { sent: 0, failed: 0 };
   const { Appointment, Doctor } = await models();
   const day = comingDays(todayKey())[0];
   const due = { day, status: "confirmed" as const, patientEmail: { $nin: [null, ""] }, remindedAt: null };

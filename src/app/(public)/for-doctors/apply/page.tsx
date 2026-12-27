@@ -17,7 +17,7 @@ export default async function ApplyPage() {
     return (
       <Page title="Apply to join" text="First make an account or sign in, then come back here.">
         <div className="mt-8 flex flex-wrap gap-2.5">
-          <Button asChild variant="sky" size="lg"><Link href="/register">Create an account</Link></Button>
+          <Button asChild variant="sky" size="lg"><Link href="/register?next=/for-doctors/apply">Create an account</Link></Button>
           <Button asChild variant="outline" size="lg"><Link href="/login?next=/for-doctors/apply">Sign in</Link></Button>
         </div>
       </Page>
@@ -67,7 +67,7 @@ export default async function ApplyPage() {
       </Page>
     );
   return (
-    <Page title="We’re reading it." text="You’ll have an answer by email within three working days. You don’t need to do anything.">
+    <Page title="We’re reading it." text="The answer will be on this page within three working days. Come back and look.">
       <p className="mt-6 text-muted-foreground">Sent {application.sentAt}.</p>
     </Page>
   );

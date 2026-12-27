@@ -45,7 +45,7 @@ export default async function PayPage({ params, searchParams }: PageProps<"/book
           <h1 className="text-display-sm">{v.pay === "refund_pending" ? "Your money is coming back" : "This time is no longer held"}</h1>
           <p className="mt-4 text-lead text-muted-foreground">
             {at} with {v.doctor} is not booked.{" "}
-            {v.pay === "refund_pending" ? "The clinic will return what you paid." : "If money left your account, we email you and send it back."}
+            {v.pay === "refund_pending" ? "The clinic will return what you paid." : "If money left your account, we send it back."}
           </p>
           <Button asChild variant="sky" size="lg" className="mt-7"><Link href={`/doctors/${v.slug}#book`}>Pick a time again</Link></Button>
         </>

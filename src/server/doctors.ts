@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import type { DoctorDoc } from "@/models/doctor";
 import { meetingTime, todayKey } from "@/lib/time";
-import { getAuth, requireRole } from "./auth";
+import { requireRole } from "./auth";
 import { record } from "./log";
 import { checkUpload, type PaperKind, paperKinds, photoUrl, privateLink, uploadTicket } from "./cloudinary";
 import { hit } from "./database";
@@ -193,11 +193,11 @@ export async function decline(id: string, reason: string, note: string) {
 /** After the meeting. The account becomes a doctor's. */
 export async function approve(id: string) {
   const admin = await requireRole("admin");
-  const { Doctor } = await models();
+  const { Doctor, User } = await models();
   const doctor = await Doctor.findOne({ _id: id, status: "meeting", meetAt: { $ne: null } }).lean<Doctor>();
   if (!doctor) return false;
   // Role first: if the second write fails, Approve can simply be pressed again.
-  await (await (await getAuth()).$context).internalAdapter.updateUser(doctor.userId, { role: "doctor", name: doctor.name });
+  await User.updateOne({ _id: doctor.userId }, { role: "doctor", name: doctor.name });
   await Doctor.updateOne({ _id: id }, { status: "approved", decidedBy: admin.id, decidedAt: new Date() });
   await record(admin, "people", `Approved ${doctor.name}`, `BMDC ${doctor.bmdcNo}`);
   tell(doctor, {

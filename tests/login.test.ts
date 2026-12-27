@@ -1,42 +1,25 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { forgotPassword, register, resetPassword, signIn, signOut } from "@/app/(auth)/actions";
-import { invite } from "@/app/admin/users/actions";
+// Every page and action against every role, without a database: the pages see empty lists.
+// tests/auth.test.ts covers accounts and signing in, tests/database.test.ts what's on the pages.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { add } from "@/app/admin/users/actions";
 import { homes, landing } from "@/lib/landing";
-import { getUser, requireRole } from "@/server/auth";
-import { inviteStaff, listUsers } from "@/server/users";
+import { startSession } from "@/server/auth";
+import { addStaff, listUsers } from "@/server/users";
 import type { Role } from "@/components/dashboard/menus";
+import { form, PASSWORD } from "./people";
 import { world } from "./world";
 
-// No MongoDB here: the doctor pages see empty lists. tests/database.test.ts covers what's in them.
 vi.mock("@/server/models", () => {
   const empty: Record<string, unknown> = {};
   Object.assign(empty, { sort: () => empty, limit: () => empty, lean: async () => [] });
   const one = { sort: () => one, lean: async () => null };
   const model = { find: () => empty, findOne: () => one, aggregate: async () => [], countDocuments: async () => 0 };
-  return { models: async () => ({ Doctor: model, Specialty: model, Appointment: model, Family: model, Payment: model, Prescription: model, Review: model, Log: { ...model, create: async () => {} } }) };
+  // An account's id is its role here.
+  const User = { ...model, findById: (id: string) => ({ lean: async () => ({ name: id, email: `${id}@example.com`, phone: "", role: id, blocked: false }) }) };
+  return { models: async () => ({ Doctor: model, Specialty: model, Appointment: model, Family: model, Payment: model, Prescription: model, Review: model, User, Log: { ...model, create: async () => {} } }) };
 });
 
-const PASSWORD = "three words here";
 const roles = Object.keys(homes) as Role[];
-const form = (fields: Record<string, string>) => {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(fields)) data.set(key, value);
-  return data;
-};
-const enter = (email: string, password = PASSWORD, next: string | null = null) =>
-  signIn(next, {}, form({ email, password, remember: "on" }));
-const signUp = (email: string, extra = {}) =>
-  register({}, form({ name: "Rehana Begum", phone: "+880 1712-345678", email, password: PASSWORD, agree: "on", ...extra }));
-const token = (to: string) => world.mail.findLast((m) => m.to === to)?.link.split("token=")[1] ?? "";
-const row = (email: string) => world.db.user.find((u) => u.email === email)!;
-
-beforeAll(async () => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  for (const role of roles) {
-    await signUp(`${role}@example.com`).catch(() => {}); // signing up ends in a redirect
-    row(`${role}@example.com`).role = role;
-  }
-});
 beforeEach(() => {
   world.cookies.clear();
   world.limits.clear();
@@ -76,16 +59,15 @@ describe("each role only gets its own side", () => {
 
   for (const role of roles)
     it(`${role}`, async () => {
-      await expect(enter(`${role}@example.com`)).rejects.toThrow("redirect " + homes[role]);
+      await startSession(role, true);
       for (const owner of roles)
         for (const load of pages[owner])
           if (owner === role) await expect(open(load)).resolves.toBeTruthy();
           else await expect(open(load)).rejects.toThrow("404");
       if (role !== "admin") {
         await expect(listUsers()).rejects.toThrow("404");
-        await expect(inviteStaff({ name: "X", email: "x@example.com", role: "admin" })).rejects.toThrow("404");
-        await expect(invite({}, form({ name: "X", email: "x@example.com", role: "admin" }))).rejects.toThrow("404");
-        expect(row("x@example.com")).toBeUndefined();
+        await expect(addStaff({ name: "X", email: "x@example.com", role: "admin", password: PASSWORD })).rejects.toThrow("404");
+        await expect(add({}, form({ name: "X", email: "x@example.com", role: "admin", password: PASSWORD }))).rejects.toThrow("404");
         const { save, show, move } = await import("@/app/admin/specialties/actions");
         const applications = await import("@/app/admin/applications/actions");
         const id = "0".repeat(24);
@@ -113,7 +95,7 @@ describe("each role only gets its own side", () => {
       await refused(["doctor"], [async () => (await import("@/app/doctor/profile/actions")).flagReview(form({}))]);
       await refused(["patient"], [async () => (await import("@/app/patient/actions")).review(form({}))]);
       const settings = await import("@/app/patient/settings/actions");
-      await refused(["patient"], [() => settings.saveProfile({}, form({})), () => settings.changePassword({}, form({}))]);
+      await refused(["patient"], [() => settings.saveProfile({}, form({}))]);
       if (role !== "doctor") {
         const hours = await import("@/app/doctor/hours/actions");
         const profile = await import("@/app/doctor/profile/actions");
@@ -125,106 +107,6 @@ describe("each role only gets its own side", () => {
   it("nobody signed in goes to the sign-in page", async () => {
     for (const load of Object.values(pages).flat()) await expect(open(load)).rejects.toThrow("redirect /login");
     await expect(listUsers()).rejects.toThrow("redirect /login");
-  });
-
-  it("a made-up cookie is nobody", async () => {
-    world.cookies.set("better-auth.session_token", "made.up");
-    await expect(requireRole("admin")).rejects.toThrow("redirect /login");
-  });
-
-  it("a changed role counts at once, without signing in again", async () => {
-    await enter("desk@example.com").catch(() => {});
-    row("desk@example.com").role = "patient";
-    await expect(requireRole("desk")).rejects.toThrow("404");
-    row("desk@example.com").role = "desk";
-  });
-});
-
-describe("making an account", () => {
-  it("is always a patient, whatever the form sends, and is signed in at once", async () => {
-    world.cookies.clear();
-    const sent = world.mail.length;
-    await expect(signUp("New@Example.com", { role: "admin", emailVerified: "true" })).rejects.toThrow("redirect /patient");
-    expect(row("new@example.com")).toMatchObject({ role: "patient", emailVerified: false, phone: "01712345678" });
-    expect(world.mail.length).toBe(sent);
-    expect((await getUser())?.email).toBe("new@example.com");
-    expect([...world.cookies.values()].some((v) => v.split(".").length === 3)).toBe(true); // the JWT
-    await signOut().catch(() => {});
-    await expect(enter("new@example.com")).rejects.toThrow("redirect /patient");
-  });
-
-  it("says an email is taken, and leaves that account alone", async () => {
-    const before = JSON.stringify(row("admin@example.com"));
-    expect((await signUp("admin@example.com", { password: "another password" })).errors).toHaveProperty("email");
-    expect(JSON.stringify(row("admin@example.com"))).toBe(before);
-    expect((await enter("admin@example.com", "another password")).problem).toBeTruthy();
-  });
-
-  it("names every box that needs fixing and never sends the password back", async () => {
-    const state = await register({}, form({ name: " ", phone: "123", email: "nope", password: "short" }));
-    expect(Object.keys(state.errors!).sort()).toEqual(["agree", "email", "name", "password", "phone"]);
-    expect(JSON.stringify(state)).not.toContain("short");
-  });
-});
-
-describe("signing in", () => {
-  it("locks after five wrong passwords, and says the same for an email nobody uses", async () => {
-    for (const email of ["patient@example.com", "nobody@example.com"]) {
-      const said = [];
-      for (let i = 0; i < 5; i++) said.push(await enter(email, "wrong password"));
-      expect(said[0].problem?.text).toBe("Check both and try again.");
-      expect(said[2].problem?.text).toContain("Two tries left");
-      expect(said[3].problem?.text).toContain("One try left");
-      expect(said[4]).toEqual({ locked: true });
-    }
-    expect(await enter("patient@example.com")).toEqual({ locked: true });
-  });
-
-  it("signing out ends the session itself, not only the cookie", async () => {
-    await enter("doctor@example.com").catch(() => {});
-    const kept = new Map(world.cookies);
-    expect((await getUser())?.role).toBe("doctor");
-    await expect(signOut()).rejects.toThrow("redirect /login");
-    for (const [k, v] of kept) world.cookies.set(k, v);
-    expect(await getUser()).toBeNull();
-  });
-});
-
-describe("a new password", () => {
-  it("opens a locked account, ends old sessions, and its link works once", async () => {
-    await enter("doctor@example.com").catch(() => {});
-    for (let i = 0; i < 6; i++) await enter("doctor@example.com", "wrong password");
-    await forgotPassword({}, form({ email: "doctor@example.com" }));
-    const link = token("doctor@example.com");
-    const save = (again = "a newer password") => resetPassword({}, form({ token: link, password: "a newer password", again }));
-
-    expect((await save("different one")).errors).toHaveProperty("again");
-    expect(await save()).toEqual({ done: "saved" });
-    expect(world.mail.at(-1)?.subject).toBe("Your password was changed");
-    expect(await getUser()).toBeNull();
-    expect(await save()).toEqual({ used: true });
-    await expect(enter("doctor@example.com", "a newer password")).rejects.toThrow("redirect /doctor");
-  });
-
-  it("says the same for an email nobody uses, and sends nothing", async () => {
-    const sent = world.mail.length;
-    expect(await forgotPassword({}, form({ email: "nobody@example.com" }))).toEqual({ done: "nobody@example.com" });
-    expect(world.mail.length).toBe(sent);
-  });
-});
-
-describe("inviting staff", () => {
-  it("the link sets a password and opens the right dashboard", async () => {
-    await enter("admin@example.com").catch(() => {});
-    expect(await invite({}, form({ name: "Tania", email: "tania@example.com", role: "desk" }))).toEqual({ done: "Tania" });
-    expect((await invite({}, form({ name: "Tania", email: "tania@example.com", role: "desk" }))).errors).toHaveProperty("email");
-    expect((await invite({}, form({ name: "Dr. X", email: "dr@example.com", role: "doctor" }))).errors).toHaveProperty("role");
-    expect((await listUsers()).find((u) => u.email === "tania@example.com")).toMatchObject({ role: "desk", emailVerified: false });
-    await signOut().catch(() => {});
-
-    const set = form({ token: token("tania@example.com"), password: PASSWORD, again: PASSWORD });
-    expect(await resetPassword({}, set)).toEqual({ done: "saved" });
-    await expect(enter("tania@example.com")).rejects.toThrow("redirect /desk");
   });
 });
 

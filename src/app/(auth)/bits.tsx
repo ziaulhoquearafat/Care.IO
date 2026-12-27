@@ -1,12 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import type { FormState } from "@/lib/validation";
-import { sendAgain } from "./actions";
 
 export const link = "font-semibold text-link underline underline-offset-4";
 
@@ -87,58 +85,5 @@ function PasswordBox({ name, label, shown, onToggle, onLength, autoComplete }: {
         {shown ? "Hide" : "Show"}
       </button>
     </span>
-  );
-}
-
-/** A minute between two emails. */
-export function SendAgain({ email }: { email: string }) {
-  const [left, setLeft] = useState(0);
-  const [said, setSaid] = useState("");
-  const [busy, start] = useTransition();
-  useEffect(() => {
-    if (!left) return;
-    const timer = setTimeout(() => setLeft(left - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [left]);
-
-  return (
-    <>
-      <div className="mt-8">
-        <Button
-          variant="outline"
-          size="lg"
-          className="max-sm:w-full"
-          busy={busy}
-          disabled={left > 0}
-          onClick={() =>
-            start(async () => {
-              const ok = await sendAgain(email).catch(() => false);
-              setSaid(ok ? "Sent again just now." : "We couldn’t send it. Try again in an hour, or call the desk.");
-              if (ok) setLeft(60);
-            })
-          }
-        >
-          {left ? `Send again in ${left}s` : "Send it again"}
-        </Button>
-      </div>
-      <p aria-live="polite" className="mt-[18px] text-ui text-muted-foreground empty:hidden">{said}</p>
-    </>
-  );
-}
-
-export function LinkRanOut({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <Heading title="This link has run out" focus>It was used already, or it’s too old. A new one takes a minute.</Heading>
-      <div className="mt-8 flex flex-wrap gap-2.5">{children}</div>
-    </>
-  );
-}
-
-export function BigLink({ href, line, children }: { href: string; line?: boolean; children: React.ReactNode }) {
-  return (
-    <Button asChild variant={line ? "outline" : "sky"} size="lg" className="max-sm:w-full">
-      <Link href={href}>{children}</Link>
-    </Button>
   );
 }

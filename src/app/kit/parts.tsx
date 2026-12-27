@@ -84,7 +84,7 @@ export function Parts() {
       <div className="grid gap-4">
         <Notice tone="bad" title="The payment didn’t go through">Nothing was charged. Try again, or pay at the desk.</Notice>
         <Notice tone="wait" title="We hold this time for 10 minutes" />
-        <Notice tone="ok" title="Your email is confirmed" />
+        <Notice tone="ok" title="Your account is ready" />
         <Notice title="The clinic is closed on Friday morning">Doctors sit from 4 pm.</Notice>
         <Card>
           <CardHeader><CardTitle>Table</CardTitle><span className="text-muted-foreground">Sample people</span></CardHeader>

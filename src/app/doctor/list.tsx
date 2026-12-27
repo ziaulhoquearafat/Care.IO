@@ -27,7 +27,7 @@ export function Patients({ visits }: { visits: Visit[] }) {
             )}
             {v.status === "checked_in" && <Act action={finish} id={v.id} variant="outline" aria-label={`Seen, ${v.name}`}>Seen</Act>}
             {(v.status === "confirmed" || v.status === "checked_in") && (
-              <Ask action={cancel} id={v.id} label="Cancel" about={v.name} title={`Cancel ${v.name}’s visit?`} description="They get an email, and anything paid is returned." confirm="Cancel the visit">
+              <Ask action={cancel} id={v.id} label="Cancel" about={v.name} title={`Cancel ${v.name}’s visit?`} description="They see it under their visits, and anything paid is returned." confirm="Cancel the visit">
                 <Field label="Why" hint="The patient reads this."><Input name="reason" maxLength={200} required /></Field>
               </Ask>
             )}

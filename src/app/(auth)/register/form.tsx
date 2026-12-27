@@ -6,8 +6,8 @@ import { Field, Input, Tick } from "@/components/ui/field";
 import { register } from "../actions";
 import { Heading, link, PasswordField, Problem, Submit, useFirstError } from "../bits";
 
-export function RegisterForm() {
-  const [state, action, busy] = useActionState(register, {});
+export function RegisterForm({ next }: { next: string | null }) {
+  const [state, action, busy] = useActionState(register.bind(null, next), {});
   const form = useFirstError(state);
   const { errors, values } = state;
 
@@ -42,7 +42,7 @@ export function RegisterForm() {
         </div>
         <Submit busy={busy}>Create account</Submit>
       </form>
-      <p className="mt-6.5 text-muted-foreground">Have an account? <Link href="/login" className={link}>Sign in</Link></p>
+      <p className="mt-6.5 text-muted-foreground">Have an account? <Link href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"} className={link}>Sign in</Link></p>
       <p className="mt-1.5 text-muted-foreground">Are you a doctor? <Link href="/for-doctors" className={link}>Apply to join</Link></p>
     </>
   );

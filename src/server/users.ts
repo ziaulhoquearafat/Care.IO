@@ -1,55 +1,37 @@
 import "server-only";
-import { generateId } from "better-auth";
 import type { Role } from "@/components/dashboard/menus";
-import { getAuth, requireRole } from "./auth";
+import type { UserDoc } from "@/models/user";
+import { requireRole } from "./auth";
 import { record } from "./log";
-import { sendEmail } from "./email";
+import { models } from "./models";
+import { hashPassword } from "./password";
+
+/** False when the email is already in use. The unique index decides, so two sign-ups at once make one account. */
+export async function createUser({ password, ...user }: Pick<UserDoc, "name" | "email"> & { phone?: string; role?: Role; password: string }) {
+  const { User } = await models();
+  try {
+    await User.create({ ...user, passwordHash: await hashPassword(password) });
+    return true;
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) return false;
+    throw error;
+  }
+}
 
 export async function listUsers(search = "") {
   await requireRole("admin");
-  const { adapter } = await (await getAuth()).$context;
-  const words = search.trim().slice(0, 60);
+  const { User } = await models();
+  const words = search.trim().slice(0, 60).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // shortcut: the newest 100 that match the email, add pages past that.
-  const users = await adapter.findMany<{ id: string; name: string; email: string; role: string; emailVerified: boolean; blocked?: boolean }>({
-    model: "user",
-    limit: 100,
-    ...(words && { where: [{ field: "email", operator: "contains" as const, value: words.toLowerCase() }] }),
-    sortBy: { field: "createdAt", direction: "desc" },
-  });
-  return users.map(({ id, name, email, role, emailVerified, blocked }) => ({ id, name, email, role: role as Role, emailVerified, blocked: !!blocked }));
+  const users = await User.find(words ? { email: { $regex: words } } : {}).sort({ createdAt: -1 }).limit(100).lean();
+  return users.map(({ _id, name, email, role, blocked }) => ({ id: String(_id), name, email, role: role as Role, blocked: !!blocked }));
 }
 
-/** Makes the account without a password and emails a link to set one. False when the email is already in use. */
-export async function inviteStaff({ name, email, role }: { name: string; email: string; role: "desk" | "admin" }) {
+/** The admin picks the first password and tells them. False when the email is already in use. */
+export async function addStaff(staff: { name: string; email: string; role: "desk" | "admin"; password: string }) {
   const admin = await requireRole("admin");
-  const { internalAdapter } = await (await getAuth()).$context;
-  if (await internalAdapter.findUserByEmail(email)) return false;
-
-  const user = await internalAdapter.createUser({ name, email, role, emailVerified: false }, { method: "admin" });
-  const desk = role === "desk";
-  try {
-    const token = generateId(32);
-    // The same kind of link as a forgotten password, only longer lived.
-    await internalAdapter.createVerificationValue({
-      identifier: `reset-password:${token}`,
-      value: user.id,
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    });
-    await sendEmail({
-      to: email,
-      subject: `${admin.name} added you to Care.IO`,
-      preview: desk ? "Set a password to start at the front desk." : "Set a password to start.",
-      title: desk ? "Welcome to the front desk" : "Welcome to Care.IO",
-      text: `${admin.name} added you as ${desk ? "front desk staff. Set a password and you can start checking people in." : "an admin. Set a password to open the dashboard."}`,
-      button: { label: "Set your password", path: `/reset-password?token=${token}` },
-      small: "The link works for 24 hours. If you weren’t expecting this, ignore it.",
-    });
-  } catch (error) {
-    // No email, no account: otherwise the address would be taken by someone who never heard about it.
-    await internalAdapter.deleteUser(user.id);
-    throw error;
-  }
-  await record(admin, "people", `Invited ${name}`, desk ? "Front desk" : "Admin");
+  if (!(await createUser(staff))) return false;
+  await record(admin, "people", `Added ${staff.name}`, staff.role === "desk" ? "Front desk" : "Admin");
   return true;
 }
 
@@ -57,10 +39,7 @@ export async function inviteStaff({ name, email, role }: { name: string; email: 
 export async function blockUser(id: string, blocked: boolean) {
   const admin = await requireRole("admin");
   if (id === admin.id) return;
-  const { internalAdapter } = await (await getAuth()).$context;
-  const user = await internalAdapter.findUserById(id);
-  if (!user) return;
-  await internalAdapter.updateUser(id, { blocked });
-  if (blocked) await internalAdapter.deleteUserSessions(id);
-  await record(admin, "people", `${blocked ? "Blocked" : "Unblocked"} ${user.name}`, user.email);
+  const { User } = await models();
+  const user = await User.findByIdAndUpdate(id, { blocked }).lean();
+  if (user) await record(admin, "people", `${blocked ? "Blocked" : "Unblocked"} ${user.name}`, user.email);
 }

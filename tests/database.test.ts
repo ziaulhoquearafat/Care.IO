@@ -30,12 +30,12 @@ describe.skipIf(!uri)("on a real database", () => {
   };
   const db = () => mongoose.connection.db!;
   const signUp = async (email: string) =>
-    (await lib()).auth.register({}, form({ name: "Farzana Rahman", phone: "01712345678", email, password: PASSWORD, agree: "on" })).catch((e: Error) => {
+    (await lib()).auth.register(null, {}, form({ name: "Farzana Rahman", phone: "01712345678", email, password: PASSWORD, agree: "on" })).catch((e: Error) => {
       if (!e.message.startsWith("redirect")) throw e;
     });
   const make = async (email: string, role: string) => {
     await signUp(email);
-    await db().collection("user").updateOne({ email }, { $set: { role } });
+    await db().collection("users").updateOne({ email }, { $set: { role } });
   };
   const as = async (email: string) => {
     world.cookies.clear();
@@ -44,7 +44,7 @@ describe.skipIf(!uri)("on a real database", () => {
     });
   };
   const upload = async (email: string, kind: string) => {
-    const user = await db().collection("user").findOne({ email });
+    const user = await db().collection("users").findOne({ email });
     const public_id = `careio/doctors/${user!._id}/${kind}`;
     const signature = createHash("sha1").update(`public_id=${public_id}&version=1not-a-real-secret`).digest("hex");
     return JSON.stringify({ public_id, version: 1, format: "jpg", signature });
@@ -68,7 +68,7 @@ describe.skipIf(!uri)("on a real database", () => {
 
   it("two sign-ups at once make one account", async () => {
     await Promise.all([signUp("twice@x.test"), signUp("twice@x.test")]);
-    expect(await db().collection("user").countDocuments({ email: "twice@x.test" })).toBe(1);
+    expect(await db().collection("users").countDocuments({ email: "twice@x.test" })).toBe(1);
   });
 
   it("counts tries that arrive together", async () => {
@@ -337,7 +337,7 @@ describe.skipIf(!uri)("on a real database", () => {
     const rx = await import("@/server/prescriptions");
     const { rxForm } = await import("@/lib/validation");
     const { todayKey } = await import("@/lib/time");
-    const patient = await db().collection("user").findOne({ email: "patient@x.test" });
+    const patient = await db().collection("users").findOne({ email: "patient@x.test" });
     const doctor = await db().collection("doctors").findOne({ slug: "dr-farzana-rahman" });
     const visit = async (status: string, more = {}) => String((await db().collection("appointments").insertOne({
       doctorId: doctor!._id, day: todayKey(), minute: 900, startAt: new Date(), serial: 9, patientUserId: String(patient!._id), patientEmail: "patient@x.test",
@@ -375,7 +375,7 @@ describe.skipIf(!uri)("on a real database", () => {
 
     // Another doctor gets nothing, and staff are turned away.
     await make("doc2@x.test", "doctor");
-    await db().collection("doctors").insertOne({ ...doctor!, _id: new mongoose.Types.ObjectId(), userId: String((await db().collection("user").findOne({ email: "doc2@x.test" }))!._id), slug: "dr-other", bmdcNo: "A-99999" });
+    await db().collection("doctors").insertOne({ ...doctor!, _id: new mongoose.Types.ObjectId(), userId: String((await db().collection("users").findOne({ email: "doc2@x.test" }))!._id), slug: "dr-other", bmdcNo: "A-99999" });
     await as("doc2@x.test");
     expect(await rx.doctorVisit(id)).toBeNull();
     expect(await rx.sign(id, paper)).toBe(false);
@@ -399,7 +399,7 @@ describe.skipIf(!uri)("on a real database", () => {
     const { sendReminders } = await import("@/server/reminders");
     const { comingDays } = await import("@/lib/slots");
     const { todayKey } = await import("@/lib/time");
-    const patient = String((await db().collection("user").findOne({ email: "patient@x.test" }))!._id);
+    const patient = String((await db().collection("users").findOne({ email: "patient@x.test" }))!._id);
     const doctor = (await db().collection("doctors").findOne({ slug: "dr-farzana-rahman" }))!;
     const visit = async (status: string, day: string) => String((await db().collection("appointments").insertOne({
       doctorId: doctor._id, day, minute: 960, startAt: new Date(), serial: 3, patientUserId: patient, patientEmail: "patient@x.test",
@@ -456,7 +456,7 @@ describe.skipIf(!uri)("on a real database", () => {
     const theirs = new Map(world.cookies);
     await as("admin@x.test");
     await users.blockUser(patient, true);
-    await users.blockUser(String((await db().collection("user").findOne({ email: "admin@x.test" }))!._id), true);
+    await users.blockUser(String((await db().collection("users").findOne({ email: "admin@x.test" }))!._id), true);
     expect((await users.listUsers("patient@"))[0].blocked).toBe(true);
     const { getUser } = await import("@/server/auth");
     world.cookies.clear();
@@ -472,22 +472,12 @@ describe.skipIf(!uri)("on a real database", () => {
     expect((await db().collection("logs").find({}).toArray()).length).toBeGreaterThan(3);
   }, 30_000);
 
-  it("a patient changes their details and password", async () => {
+  it("a patient changes their details", async () => {
     const settings = await import("@/app/patient/settings/actions");
-    const { getUser } = await import("@/server/auth");
     await make("settings@x.test", "patient");
     await as("settings@x.test");
-    const other = new Map(world.cookies);
-    await as("settings@x.test");
     expect((await settings.saveProfile({}, form({ name: "New Name", phone: "+880 1812-345678" }))).done).toBe("Saved");
-    expect((await db().collection("user").findOne({ email: "settings@x.test" }))).toMatchObject({ name: "New Name", phone: "01812345678", role: "patient" });
-    const next = { password: "a different long one", again: "a different long one" };
-    expect((await settings.changePassword({}, form({ current: "wrong password here", ...next }))).errors?.current).toBeTruthy();
-    expect((await settings.changePassword({}, form({ current: PASSWORD, ...next }))).done).toBe("Changed");
-    // The other device is signed out.
-    world.cookies.clear();
-    for (const [k, v] of other) world.cookies.set(k, v);
-    expect(await getUser()).toBeNull();
+    expect((await db().collection("users").findOne({ email: "settings@x.test" }))).toMatchObject({ name: "New Name", phone: "01812345678", role: "patient" });
   }, 30_000);
 
   it("a backup restores into an empty database, indexes and all, and never over a full one", async () => {
@@ -502,7 +492,7 @@ describe.skipIf(!uri)("on a real database", () => {
       await restored.dropDatabase();
       run("out", "care-io-test");
       run("in", "care-io-restore");
-      for (const name of ["user", "appointments", "prescriptions", "payments"]) {
+      for (const name of ["users", "appointments", "prescriptions", "payments"]) {
         expect(await restored.collection(name).find().sort({ _id: 1 }).toArray()).toEqual(await db().collection(name).find().sort({ _id: 1 }).toArray());
       }
       expect((await restored.collection("appointments").indexes()).find((i) => i.unique)?.partialFilterExpression).toEqual({ active: true });

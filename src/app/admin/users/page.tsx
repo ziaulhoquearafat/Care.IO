@@ -10,7 +10,7 @@ import { Act, Ask } from "@/components/visits";
 import { requireRole } from "@/server/auth";
 import { blockNow, setBlocked } from "../actions";
 import { listUsers } from "@/server/users";
-import { InviteStaff } from "./invite";
+import { AddStaff } from "./add-staff";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -24,7 +24,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
       <Card>
         <CardHeader>
           <CardTitle>Newest first</CardTitle>
-          <InviteStaff />
+          <AddStaff />
         </CardHeader>
         <form role="search" className="flex max-w-[460px] gap-2 px-[18px] pb-3">
           <Input type="search" name="q" defaultValue={q} aria-label="Email" placeholder="Find by email" />
@@ -50,7 +50,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 <TableCell>{user.email}</TableCell>
                 <TableCell>{roleNames[user.role]}</TableCell>
                 <TableCell>
-                  {user.blocked ? <Badge tone="off">Blocked</Badge> : user.emailVerified || user.role === "patient" ? <Badge tone="ok">Active</Badge> : <Badge tone="wait">Invited</Badge>}
+                  {user.blocked ? <Badge tone="off">Blocked</Badge> : <Badge tone="ok">Active</Badge>}
                 </TableCell>
                 <TableCell>
                   {user.id !== me.id && (user.blocked ? (

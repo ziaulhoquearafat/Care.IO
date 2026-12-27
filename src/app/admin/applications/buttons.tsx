@@ -35,7 +35,7 @@ export function Offer({ id, name }: { id: string; name: string }) {
     <Ask
       trigger={<Button size="md" aria-label={`Papers are fine, offer ${name} a time to meet`}>Papers are fine</Button>}
       title="Offer times to meet"
-      description="They get an email and pick one. Times are Dhaka time."
+      description="They pick one on their application page. Times are Dhaka time."
     >
       {(close) => <OfferForm id={id} close={close} />}
     </Ask>
@@ -70,7 +70,7 @@ export function Decline({ id, name }: { id: string; name: string }) {
     <Ask
       trigger={<Button variant="danger" size="md" aria-label={`Decline ${name}`}>Decline</Button>}
       title={`Decline ${name}?`}
-      description="They get an email with your reason. An unreadable certificate is asked for again; anything else closes the application."
+      description="They see your reason on their application page. An unreadable certificate is asked for again; anything else closes the application."
     >
       {(close) => <DeclineForm id={id} close={close} />}
     </Ask>

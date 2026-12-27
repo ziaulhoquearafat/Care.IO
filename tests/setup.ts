@@ -1,8 +1,7 @@
-import { memoryAdapter } from "better-auth/adapters/memory";
 import { vi } from "vitest";
 import { world } from "./world";
 
-process.env.BETTER_AUTH_SECRET = "q7Vd2nXw9KfR4tLz8BpY1mHs6JcG3aUe";
+process.env.JWT_SECRET = "q7Vd2nXw9KfR4tLz8BpY1mHs6JcG3aUe";
 
 vi.mock("next/server", () => ({ after: async (task: Promise<unknown> | (() => unknown)) => (typeof task === "function" ? task() : task) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -16,7 +15,6 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/server/database", () => ({
-  authDatabase: async () => memoryAdapter(world.db),
   hit: async (key: string, max: number) => {
     const count = (world.limits.get(key) ?? 0) + 1;
     world.limits.set(key, count);

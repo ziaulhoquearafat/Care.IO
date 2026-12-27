@@ -1,14 +1,10 @@
 import Image from "next/image";
-import desk from "./photos/desk.webp";
 import hands from "./photos/hands.webp";
-import scope from "./photos/scope.webp";
 import talk from "./photos/talk.webp";
 
 const scenes = {
   hands: { src: hands, words: "Everything about your care, in one place.", at: "50% 50%" },
   talk: { src: talk, words: "Say what’s wrong. We’ll keep the notes.", at: "38% 50%" },
-  desk: { src: desk, words: "The desk can help too, until 9 pm.", at: "72% 50%" },
-  scope: { src: scope, words: "Only you and your doctor can open your notes.", at: "62% 50%" },
 };
 
 /** The words and form on the left, one large photo on the right. On a phone the photo is a strip on top. */

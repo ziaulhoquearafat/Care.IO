@@ -24,7 +24,7 @@ export default defineConfig({
     env: {
       MONGO_URI: process.env.E2E_MONGO_URI ?? "",
       MONGO_DB: "care-io-e2e",
-      BETTER_AUTH_SECRET: "only-for-the-end-to-end-test-0123456789",
+      JWT_SECRET: "only-for-the-end-to-end-test-0123456789",
       SITE_URL: "http://localhost:3123",
       // All three or the doctor pages fail. They only build picture addresses here, which the test never loads.
       CLOUDINARY_CLOUD_NAME: "demo",

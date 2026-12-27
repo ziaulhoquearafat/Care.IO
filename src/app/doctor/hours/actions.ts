@@ -33,7 +33,7 @@ export async function addTimeOff(_: FormState, form: FormData): Promise<FormStat
   // Asked first: the answer has to be about these same days.
   if (booked && form.get("confirm") !== `${read.data.from}|${read.data.to}`)
     return {
-      problem: { title: `${booked} ${booked === 1 ? "visit is" : "visits are"} booked in those days`, text: "Adding this time off cancels them and emails the patients." },
+      problem: { title: `${booked} ${booked === 1 ? "visit is" : "visits are"} booked in those days`, text: "Adding this time off cancels them. The patients see it only on the site, so ask the desk to call them." },
       values: { ...read.data, confirm: `${read.data.from}|${read.data.to}` },
     };
   await doctors.addTimeOff(read.data);

@@ -43,7 +43,7 @@ export default function PrivacyPage() {
           </div>
         )],
         ["What we keep", <><p>Your name, phone number and email. For each patient, a name and an age. For each visit, the doctor, the time, the reason you typed, the payment and what the doctor wrote. A review, if you write one, shows your first name.</p><p>We don’t ask for your NID.</p></>],
-        ["Who we share it with", <p key="s">The payment company you choose gets the amount and a reference. Our email service gets your address so tickets and reminders reach you. The companies that host the site and its database store the data for us. We give details to anyone else only when a court orders it.</p>],
+        ["Who we share it with", <p key="s">The payment company you choose gets the amount and a reference. The companies that host the site and its database store the data for us. We give details to anyone else only when a court orders it.</p>],
         ["How long we keep it", <p key="l">We keep medical notes for as long as the law asks clinics to. We delete the rest of your account within 30 days of you asking.</p>],
         ["Seeing or deleting your details", <><p>Your visits, receipts and prescriptions are in your account. For a copy of everything, or to delete your account, ask the desk.</p><p><Link href="/contact" className="text-link underline underline-offset-4">Contact the desk</Link></p></>],
       ]}

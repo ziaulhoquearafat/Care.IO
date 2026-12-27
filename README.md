@@ -19,7 +19,7 @@ The site is being rebuilt. The first version, a caregiving service, is kept on t
 
 ## Built with
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, MongoDB with Mongoose, Better Auth for sign-in.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, MongoDB with Mongoose, sign-in with our own JWT (`jose`).
 
 ## Run it
 
@@ -27,7 +27,7 @@ You need Node.js 20.12 or newer and a MongoDB database. MongoDB Atlas is easiest
 
 ```bash
 npm install
-cp .env.example .env   # then fill in MONGO_URI and BETTER_AUTH_SECRET
+cp .env.example .env   # then fill in MONGO_URI and JWT_SECRET
 npm run dev
 ```
 
@@ -39,7 +39,7 @@ npm test
 npm run build
 ```
 
-The database tests are skipped unless `TEST_MONGO_URI` points at a MongoDB with transactions. They empty its `care-io-test` database.
+The database tests are skipped unless `TEST_MONGO_URI` points at a MongoDB with transactions. They empty its `care-io-test` and `care-io-auth-test` databases.
 
 The end-to-end test books a visit in a real browser, through to the prescription. It needs `E2E_MONGO_URI`, empties `care-io-e2e`, and uses your own Chrome:
 
@@ -60,13 +60,15 @@ Restore only writes into an empty database. A backup holds patients' details: ke
 
 ## Accounts
 
-Patients register themselves. Admins invite front desk staff and other admins on `/admin/users`. To make the first admin, register on the site, then run:
+Patients register with a name, mobile number, email and password, then sign in. Admins add front desk staff and other admins on `/admin/users`, and tell them their password. To make the first admin, register on the site, then run:
 
 ```bash
 npm run make-admin -- you@example.com
 ```
 
-Email is optional: accounts open without it. `RESEND_API_KEY` turns on password reset, staff invites, tickets and reminders. While developing without it, emails are printed in the terminal.
+Passwords are stored as scrypt hashes. Signing in sets a week-long JWT in an `httpOnly` cookie, and the account is read from the database on every request, so a block or a changed role counts at once. There is no password reset.
+
+The site sends no email unless `RESEND_API_KEY` is set. With it, tickets and reminders go out.
 
 Every page, action and data function behind a sign-in starts with `requireRole()` from `src/server/auth.ts`. A page for the wrong role is a 404.
 

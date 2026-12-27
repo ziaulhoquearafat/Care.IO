@@ -15,7 +15,7 @@ export default function TermsPage() {
         "This site is for visits, not for emergencies. In an emergency call 999.",
       ]}
       sections={[
-        ["Your account", <p key="a">You need a name, a phone number and an email you can open. You can book for your family from one account. Keep your password to yourself, and tell the desk if you think someone else has it.</p>],
+        ["Your account", <p key="a">You need a name, a phone number and an email. You can book for your family from one account. Keep your password to yourself, and tell the desk if you think someone else has it.</p>],
         ["Booking a visit", <><p>A time is yours once you’ve paid online, or once you’ve chosen to pay at the desk and we’ve shown you a serial. While you pay online we hold the time for ten minutes.</p><p>Come ten minutes early. If you’re more than fifteen minutes late, the desk may ask you to wait for a gap or take another time.</p></>],
         ["Seeing the same doctor again", <p key="b">Come back to the same doctor within 14 days of a visit you paid in full, and that visit costs half. The site takes it off by itself. It’s for the same patient, and we count from the day of the full-price visit.</p>],
         ["Changing or cancelling", <><p>You can move a visit once for free, up to six hours before it. After that the refund rules decide what comes back. If the doctor or the clinic cancels, you always get everything back.</p><p><Link href="/refund-policy" className="text-link underline underline-offset-4">Read the refund rules</Link></p></>],

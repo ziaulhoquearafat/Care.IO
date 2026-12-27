@@ -15,7 +15,7 @@ export default async function ApplyPage() {
   const user = await getUser();
   if (!user)
     return (
-      <Page title="Apply to join" text="First make an account and confirm your email. Then sign in and you’ll land back here.">
+      <Page title="Apply to join" text="First make an account or sign in, then come back here.">
         <div className="mt-8 flex flex-wrap gap-2.5">
           <Button asChild variant="sky" size="lg"><Link href="/register">Create an account</Link></Button>
           <Button asChild variant="outline" size="lg"><Link href="/login?next=/for-doctors/apply">Sign in</Link></Button>

@@ -60,13 +60,13 @@ Restore only writes into an empty database. A backup holds patients' details: ke
 
 ## Accounts
 
-Patients register themselves. Admins invite front desk staff and other admins on `/admin/users`. To make the first admin, register on the site, open the link in the email, then run:
+Patients register themselves. Admins invite front desk staff and other admins on `/admin/users`. To make the first admin, register on the site, then run:
 
 ```bash
 npm run make-admin -- you@example.com
 ```
 
-Without `RESEND_API_KEY`, emails are printed in the terminal while developing. The live site can’t create accounts until it’s set.
+Email is optional: accounts open without it. `RESEND_API_KEY` turns on password reset, staff invites, tickets and reminders. While developing without it, emails are printed in the terminal.
 
 Every page, action and data function behind a sign-in starts with `requireRole()` from `src/server/auth.ts`. A page for the wrong role is a 404.
 

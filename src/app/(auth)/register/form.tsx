@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { Field, Input, Tick } from "@/components/ui/field";
 import { register } from "../actions";
-import { CheckEmail, Heading, link, PasswordField, Problem, Submit, useFirstError } from "../bits";
+import { Heading, link, PasswordField, Problem, Submit, useFirstError } from "../bits";
 
 export function RegisterForm() {
   const [state, action, busy] = useActionState(register, {});
   const form = useFirstError(state);
-  if (state.done) return <CheckEmail email={state.done} />;
   const { errors, values } = state;
 
   return (
@@ -24,7 +23,7 @@ export function RegisterForm() {
           <Field label="Mobile number" hint="We call only about a visit." error={errors?.phone}>
             <Input name="phone" inputMode="tel" autoComplete="tel" placeholder="01XXX XXXXXX" defaultValue={values?.phone} />
           </Field>
-          <Field label="Email" hint="Tickets and receipts go here." error={errors?.email}>
+          <Field label="Email" hint="You sign in with this." error={errors?.email}>
             <Input name="email" type="email" autoComplete="email" defaultValue={values?.email} />
           </Field>
         </div>

@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgotPassword, register, resetPassword, signIn, signOut } from "@/app/(auth)/actions";
 import { invite } from "@/app/admin/users/actions";
 import { homes, landing } from "@/lib/landing";
-import { getAuth, getUser, requireRole } from "@/server/auth";
+import { getUser, requireRole } from "@/server/auth";
 import { inviteStaff, listUsers } from "@/server/users";
 import type { Role } from "@/components/dashboard/menus";
 import { world } from "./world";
@@ -28,14 +28,12 @@ const enter = (email: string, password = PASSWORD, next: string | null = null) =
 const signUp = (email: string, extra = {}) =>
   register({}, form({ name: "Rehana Begum", phone: "+880 1712-345678", email, password: PASSWORD, agree: "on", ...extra }));
 const token = (to: string) => world.mail.findLast((m) => m.to === to)?.link.split("token=")[1] ?? "";
-const confirm = async (email: string) => (await getAuth()).api.verifyEmail({ query: { token: token(email) } });
 const row = (email: string) => world.db.user.find((u) => u.email === email)!;
 
 beforeAll(async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   for (const role of roles) {
-    await signUp(`${role}@example.com`);
-    await confirm(`${role}@example.com`);
+    await signUp(`${role}@example.com`).catch(() => {}); // signing up ends in a redirect
     row(`${role}@example.com`).role = role;
   }
 });
@@ -143,19 +141,21 @@ describe("each role only gets its own side", () => {
 });
 
 describe("making an account", () => {
-  it("is always a patient, whatever the form sends, and waits for the email", async () => {
-    await signUp("New@Example.com", { role: "admin", emailVerified: "true" });
+  it("is always a patient, whatever the form sends, and is signed in at once", async () => {
+    world.cookies.clear();
+    const sent = world.mail.length;
+    await expect(signUp("New@Example.com", { role: "admin", emailVerified: "true" })).rejects.toThrow("redirect /patient");
     expect(row("new@example.com")).toMatchObject({ role: "patient", emailVerified: false, phone: "01712345678" });
-    expect(await enter("new@example.com")).toEqual({ unconfirmed: "new@example.com" });
-    expect(await getUser()).toBeNull();
-    await confirm("new@example.com");
+    expect(world.mail.length).toBe(sent);
+    expect((await getUser())?.email).toBe("new@example.com");
+    expect([...world.cookies.values()].some((v) => v.split(".").length === 3)).toBe(true); // the JWT
+    await signOut().catch(() => {});
     await expect(enter("new@example.com")).rejects.toThrow("redirect /patient");
   });
 
-  it("doesn't say an email is taken, and leaves that account alone", async () => {
+  it("says an email is taken, and leaves that account alone", async () => {
     const before = JSON.stringify(row("admin@example.com"));
-    expect(await signUp("admin@example.com", { password: "another password" })).toEqual({ done: "admin@example.com" });
-    expect(world.mail.at(-1)).toMatchObject({ to: "admin@example.com", subject: "You already have a Care.IO account" });
+    expect((await signUp("admin@example.com", { password: "another password" })).errors).toHaveProperty("email");
     expect(JSON.stringify(row("admin@example.com"))).toBe(before);
     expect((await enter("admin@example.com", "another password")).problem).toBeTruthy();
   });

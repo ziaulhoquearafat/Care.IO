@@ -14,8 +14,7 @@ try {
   const users = mongoose.connection.collection("user");
   const user = await users.findOne({ email });
   if (!user) throw new Error("No account uses that email. Make one on /register first.");
-  if (!user.emailVerified) throw new Error("That email isn't confirmed yet. Open the link we sent to it first.");
-  await users.updateOne({ _id: user._id }, { $set: { role: "admin", updatedAt: new Date() } });
+  await users.updateOne({ _id: user._id }, { $set: { role: "admin", emailVerified: true, updatedAt: new Date() } });
   console.log(`${email} is an admin now (it was: ${user.role}).`);
 } catch (error) {
   console.error(error.message);

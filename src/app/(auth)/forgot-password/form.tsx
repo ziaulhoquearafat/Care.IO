@@ -17,7 +17,7 @@ export function ForgotForm() {
         <Heading title="Look for our email" focus>
           If <b>{state.done}</b> has an account, a link is on its way. It works for 30 minutes.
         </Heading>
-        <SendAgain kind="password" email={state.done} />
+        <SendAgain email={state.done} />
         <p className="mt-[18px] text-ui text-muted-foreground">No access to that email any more? Call the desk on {clinic.phone}.</p>
       </>
     );

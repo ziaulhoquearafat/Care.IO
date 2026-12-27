@@ -91,7 +91,7 @@ function PasswordBox({ name, label, shown, onToggle, onLength, autoComplete }: {
 }
 
 /** A minute between two emails. */
-export function SendAgain({ kind, email }: { kind: "confirm" | "password"; email: string }) {
+export function SendAgain({ email }: { email: string }) {
   const [left, setLeft] = useState(0);
   const [said, setSaid] = useState("");
   const [busy, start] = useTransition();
@@ -112,7 +112,7 @@ export function SendAgain({ kind, email }: { kind: "confirm" | "password"; email
           disabled={left > 0}
           onClick={() =>
             start(async () => {
-              const ok = await sendAgain(kind, email).catch(() => false);
+              const ok = await sendAgain(email).catch(() => false);
               setSaid(ok ? "Sent again just now." : "We couldn’t send it. Try again in an hour, or call the desk.");
               if (ok) setLeft(60);
             })
@@ -122,21 +122,6 @@ export function SendAgain({ kind, email }: { kind: "confirm" | "password"; email
         </Button>
       </div>
       <p aria-live="polite" className="mt-[18px] text-ui text-muted-foreground empty:hidden">{said}</p>
-    </>
-  );
-}
-
-export function CheckEmail({ email }: { email: string }) {
-  return (
-    <>
-      <Heading title="Check your email" focus>
-        We sent a link to <b>{email}</b>. Open it to finish. It works for 24 hours.
-      </Heading>
-      <SendAgain kind="confirm" email={email} />
-      <p className="mt-[18px] text-ui text-muted-foreground">
-        {/* A plain link: it has to load the form again, even from the register page itself. */}
-        Nothing there? Look in spam, or <a href="/register" className={link}>use a different email</a>.
-      </p>
     </>
   );
 }

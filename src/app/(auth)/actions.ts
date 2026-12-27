@@ -36,13 +36,13 @@ async function visitor() {
   return head.get("x-real-ip") ?? head.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
 }
 
-/** Five emails an hour to one address, and enough from one connection for a whole waiting room. */
+/** Five tries an hour for one address, and enough from one connection for a whole waiting room. */
 async function mayEmail(email: string) {
   const [one, all] = await Promise.all([hit(`email:${email}`, 5, HOUR), hit(`email-from:${await visitor()}`, 40, HOUR)]);
   return one.ok && all.ok;
 }
 
-export async function signIn(next: string | null, _: FormState, form: FormData): Promise<FormState & { locked?: boolean; unconfirmed?: string }> {
+export async function signIn(next: string | null, _: FormState, form: FormData): Promise<FormState & { locked?: boolean }> {
   const read = readForm(signInForm, form);
   if ("state" in read) return read.state;
   const { email, password } = read.data;
@@ -65,7 +65,6 @@ export async function signIn(next: string | null, _: FormState, form: FormData):
       role = (user as typeof user & { role: Role }).role;
     } catch (error) {
       if (codeOf(error) === "ACCOUNT_BLOCKED") return { problem: { title: "This account is blocked", text: `Call the desk on ${clinic.phone}.` }, values };
-      if (codeOf(error) === "EMAIL_NOT_VERIFIED") return { unconfirmed: email };
       if (codeOf(error) !== "INVALID_EMAIL_OR_PASSWORD") throw error;
       if (!tries.left) return { locked: true };
       const warn = tries.left < 3 ? ` ${tries.left === 1 ? "One try" : "Two tries"} left before we lock sign-in for 15 minutes.` : "";
@@ -83,15 +82,15 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
   if ("state" in read) return read.state;
   const { name, phone, email, password } = read.data;
   const values = refill(form);
-  if (!canSendEmail()) return { problem: noEmail, values };
   try {
     if (!(await mayEmail(email))) return { problem: tooMany, values };
     const auth = await getAuth();
-    await auth.api.signUpEmail({ body: { name, phone, email, password } });
-    return { done: email };
+    await auth.api.signUpEmail({ body: { name, phone, email, password }, headers: await headers() });
   } catch (error) {
+    if (codeOf(error)?.startsWith("USER_ALREADY_EXISTS")) return { errors: { email: "That email already has an account. Sign in instead." }, values };
     return fail(error, form);
   }
+  redirect("/patient");
 }
 
 export async function forgotPassword(_: FormState, form: FormData): Promise<FormState> {
@@ -109,14 +108,12 @@ export async function forgotPassword(_: FormState, form: FormData): Promise<Form
 }
 
 /** Says true whether or not the address has an account. */
-export async function sendAgain(kind: "confirm" | "password", address: string) {
+export async function sendAgain(address: string) {
   const email = emailForm.safeParse({ email: address }).data?.email;
   if (!email || !canSendEmail()) return false;
   try {
     if (!(await mayEmail(email))) return false;
-    const { api } = await getAuth();
-    if (kind === "confirm") await api.sendVerificationEmail({ body: { email } });
-    else await api.requestPasswordReset({ body: { email } });
+    await (await getAuth()).api.requestPasswordReset({ body: { email } });
     return true;
   } catch (error) {
     fail(error);

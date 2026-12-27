@@ -50,7 +50,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 <TableCell>{user.email}</TableCell>
                 <TableCell>{roleNames[user.role]}</TableCell>
                 <TableCell>
-                  {user.blocked ? <Badge tone="off">Blocked</Badge> : user.emailVerified ? <Badge tone="ok">Active</Badge> : <Badge tone="wait">{user.role === "patient" ? "Email not confirmed" : "Invited"}</Badge>}
+                  {user.blocked ? <Badge tone="off">Blocked</Badge> : user.emailVerified || user.role === "patient" ? <Badge tone="ok">Active</Badge> : <Badge tone="wait">Invited</Badge>}
                 </TableCell>
                 <TableCell>
                   {user.id !== me.id && (user.blocked ? (

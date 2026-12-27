@@ -1,7 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Runs the whole site against a throwaway database, which it empties: E2E_MONGO_URI, database "care-io-e2e".
-// The dev server is used because without an email key only it lets an account be made.
 export default defineConfig({
   testDir: "e2e",
   timeout: 150_000,

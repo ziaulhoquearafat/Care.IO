@@ -25,8 +25,10 @@ async function account(browser: Browser, email: string, name: string, role: stri
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect.poll(async () => await db().collection("user").countDocuments({ email })).toBe(1);
-  // Instead of opening the emailed link.
-  await db().collection("user").updateOne({ email }, { $set: { emailVerified: true, role } });
+  await page.waitForURL("**/patient");
+  // Signing up signs in; each account signs in again below, as its new role.
+  await page.context().clearCookies();
+  await db().collection("user").updateOne({ email }, { $set: { role } });
   return page;
 }
 

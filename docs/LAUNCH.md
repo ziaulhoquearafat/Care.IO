@@ -7,7 +7,7 @@ Code-এর কাজ শেষ। নিচের কাজগুলো আপ�
 |---|---|
 | `MONGO_URI` | database |
 | `BETTER_AUTH_SECRET` | login। অন্তত ৩২ অক্ষর |
-| `RESEND_API_KEY`, `MAIL_FROM` | email। এটা ছাড়া কেউ account খুলতে পারবে না |
+| `RESEND_API_KEY`, `MAIL_FROM` | ঐচ্ছিক। না দিলে account খোলা ও login চলবে, কিন্তু password ভুলে গেলে reset, staff invite, ticket আর reminder email যাবে না। Email যাচাই হয় না, তাই যে কেউ অন্যের ঠিকানা দিয়ে account খুলতে পারে |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | ডাক্তারের ছবি ও সনদ |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | না দিলে Stripe দেখাবে না |
 | `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` | না দিলে SSLCommerz দেখাবে না। আসল store হলে `SSLCOMMERZ_LIVE=true` |
@@ -29,7 +29,7 @@ Code-এর কাজ শেষ। নিচের কাজগুলো আপ�
 - [ ] রোগীর তথ্য রাখার স্থানীয় আইন আর BMDC-র নিয়ম যাচাই
 
 ## ৪. লাইভে একবার হাতে পরীক্ষা
-- [ ] Register, email-এর link, password ভুলে যাওয়া
+- [ ] Register, login, password ভুলে যাওয়া
 - [ ] দুই gateway-তে একবার করে payment, তারপর cancel ও refund চিহ্ন
 - [ ] Reminder: Vercel-এর Cron পেজ থেকে একবার চালিয়ে email আসে কি না
 

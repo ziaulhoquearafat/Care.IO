@@ -45,10 +45,11 @@ async function build() {
         },
       },
     },
+    // Signing in also sets a signed JWT cookie. getUser() still asks the database, so blocking someone or
+    // ending a session counts at once, which a token alone can't do.
+    session: { cookieCache: { enabled: true, strategy: "jwt", maxAge: 5 * 60 } },
     emailAndPassword: {
       enabled: true,
-      autoSignIn: false,
-      requireEmailVerification: true,
       minPasswordLength: 10,
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 30 * 60,
@@ -62,24 +63,10 @@ async function build() {
           button: { label: "Choose a new password", path: `/reset-password?token=${token}` },
           small: "The link works for 30 minutes and only once. If it wasn’t you, ignore this. Your old password still works.",
         }),
-      // The form says "check your email" either way, so nobody can use it to find out who has an account.
-      onExistingUserSignUp: ({ user }) =>
-        sendEmail({
-          to: user.email,
-          subject: "You already have a Care.IO account",
-          preview: "Sign in, or set a new password.",
-          title: "You already have an account",
-          text: "Someone tried to make an account with this email. If it was you, sign in, or set a new password if you’ve forgotten it.",
-          button: { label: "Set a new password", path: "/forgot-password" },
-          small: "If it wasn’t you, do nothing. Your account hasn’t changed.",
-        }),
       onPasswordReset: async ({ user }) => {
         await forget(`sign-in:${user.email}`);
-        if (!user.emailVerified) {
-          // Opening the link proved the address is theirs. This is also how invited staff confirm it.
-          await (await auth.$context).internalAdapter.updateUser(user.id, { emailVerified: true });
-          return;
-        }
+        // Opening the link proved the address is theirs. It also turns an invited account "Active".
+        if (!user.emailVerified) await (await auth.$context).internalAdapter.updateUser(user.id, { emailVerified: true });
         const when = new Intl.DateTimeFormat("en-GB", {
           timeZone: "Asia/Dhaka", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true,
         }).format(new Date());
@@ -95,20 +82,6 @@ async function build() {
           }).catch(logEmail),
         );
       },
-    },
-    emailVerification: {
-      expiresIn: 24 * 60 * 60,
-      sendOnSignIn: true,
-      sendVerificationEmail: ({ user, token }) =>
-        sendEmail({
-          to: user.email,
-          subject: "Confirm your email for Care.IO",
-          preview: "One tap and your account is open.",
-          title: "Is this your email?",
-          text: "Tap the button and your account is open. We send tickets and receipts here, so it has to work.",
-          button: { label: "Yes, confirm it", path: `/verify-email?token=${token}` },
-          small: "The link works for 24 hours. If you didn’t sign up, do nothing and the account stays closed.",
-        }),
     },
     // Sending after the answer keeps "no such account" and "email sent" equally fast.
     advanced: { backgroundTasks: { handler: (task) => after(task.catch(logEmail)) } },
@@ -134,7 +107,7 @@ export function getAuth() {
 export const getUser = cache(async () => {
   const head = await headers();
   if (!getSessionCookie(head)) return null;
-  const session = await (await getAuth()).api.getSession({ headers: head });
+  const session = await (await getAuth()).api.getSession({ headers: head, query: { disableCookieCache: true } });
   if (!session) return null;
   const { id, name, email, role, phone } = session.user;
   return { id, name, email, phone: phone ?? "", role: role as Role };

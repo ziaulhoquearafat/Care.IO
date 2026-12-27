@@ -30,11 +30,11 @@ describe.skipIf(!uri)("on a real database", () => {
   };
   const db = () => mongoose.connection.db!;
   const signUp = async (email: string) =>
-    (await lib()).auth.register({}, form({ name: "Farzana Rahman", phone: "01712345678", email, password: PASSWORD, agree: "on" }));
-  const token = (to: string) => world.mail.findLast((m) => m.to === to)!.link.split("token=")[1];
+    (await lib()).auth.register({}, form({ name: "Farzana Rahman", phone: "01712345678", email, password: PASSWORD, agree: "on" })).catch((e: Error) => {
+      if (!e.message.startsWith("redirect")) throw e;
+    });
   const make = async (email: string, role: string) => {
     await signUp(email);
-    await (await (await import("@/server/auth")).getAuth()).api.verifyEmail({ query: { token: token(email) } });
     await db().collection("user").updateOne({ email }, { $set: { role } });
   };
   const as = async (email: string) => {
